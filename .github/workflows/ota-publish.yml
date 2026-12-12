@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "src/**"
+      - ".github/workflows/ota-publish.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -15,6 +16,8 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
