@@ -1,0 +1,147 @@
+name: Wasel SMS Android Release
+on:
+  push:
+    branches:
+      - main
+      - feature/sms-import-ui-release-arm64
+    paths:
+      - "package.json"
+      - "capacitor.config.json"
+      - "scripts/**"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: wasel-sms-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Verify signing secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "GitHub Actions secret $name is missing." >&2
+              exit 1
+            fi
+          done
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: 12266719
+          accept-android-sdk-licenses: true
+          packages: platform-tools
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build web assets
+        run: npm run build
+      - name: Generate Android project
+        run: npx cap add android
+      - name: Generate native plugins and Android resources
+        run: bash scripts/prepare-android.sh
+      - name: Sync Capacitor plugins
+        run: npx cap sync android
+      - name: Configure signed arm64 Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -e "process.stdout.write(require('./package.json').version)")
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid package version: $VERSION" >&2
+            exit 1
+          fi
+          mkdir -p android/app
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/sms-release.jks
+          test -s android/app/sms-release.jks
+          keytool -list -keystore android/app/sms-release.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          APP_VERSION="$VERSION" ANDROID_VERSION_CODE="$((GITHUB_RUN_NUMBER + 1))" node scripts/configure-android-release.mjs
+      - name: Build signed Release APK
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+      - name: Verify arm64 APK and signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "native-code: 'arm64-v8a'"
+          sha256sum "$APK"
+      - name: Generate APK update manifest
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { createHash } from 'node:crypto';
+          import { readFile, writeFile } from 'node:fs/promises';
+          const fileName = 'app-arm64-v8a-release.apk';
+          const apk = await readFile('android/app/build/outputs/apk/release/' + fileName);
+          const version = JSON.parse(await readFile('package.json','utf8')).version;
+          const manifest = {
+            appId: 'com.waselsms.app',
+            version,
+            versionCode: Number(process.env.GITHUB_RUN_NUMBER) + 1,
+            sourceCommit: process.env.GITHUB_SHA,
+            assets: [{
+              abi: 'arm64-v8a',
+              fileName,
+              size: apk.length,
+              sha256: createHash('sha256').update(apk).digest('hex'),
+              downloadUrl: 'https://github.com/' + process.env.GITHUB_REPOSITORY + '/releases/download/apk-latest/' + fileName
+            }]
+          };
+          await writeFile('/tmp/apk-update-manifest.json', JSON.stringify(manifest, null, 2) + '\n');
+          NODE
+      - name: Remove signing key
+        if: always()
+        run: rm -f android/app/sms-release.jks
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasel-sms-arm64-release
+          path: android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish rolling GitHub Release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create apk-latest --title "واصل SMS Android Release" --notes "إصدار APK لمعمارية arm64-v8a." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release upload apk-latest "$APK" --clobber --repo "$GITHUB_REPOSITORY"
+          git fetch origin main
+          git checkout -B publish-apk-manifest origin/main
+          cp /tmp/apk-update-manifest.json apk-update-manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apk-update-manifest.json
+          git commit -m "Publish Wasel SMS APK update manifest"
+          git push origin HEAD:main
