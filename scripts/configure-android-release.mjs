@@ -1,8 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 
-// يضبط إصدار Release على arm64 فقط مع توقيع APK وتصغير الكود والموارد.
+// يضبط إصدار APK على arm64 مع التوقيع وإعدادات التصغير حسب وضع البناء.
 const gradlePath = "android/app/build.gradle";
 const version = process.env.APP_VERSION;
+const diagnosticBuild = process.env.DIAGNOSTIC_BUILD === "true";
+const minifyEnabled = diagnosticBuild ? "false" : "true";
+const shrinkResources = diagnosticBuild ? "false" : "true";
 const versionCode = Number(process.env.ANDROID_VERSION_CODE);
 if (!/^\d+\.\d+\.\d+$/.test(version || "") || !Number.isSafeInteger(versionCode) || versionCode < 1) {
   throw new Error("إصدار التطبيق أو رقم البناء غير صالح.");
@@ -20,7 +23,7 @@ if (!gradle.includes("signingConfigs")) {
   gradle += '\nandroid {\n    signingConfigs {\n        release {\n            storeFile file("sms-release.jks")\n            storePassword System.getenv("KEYSTORE_PASSWORD")\n            keyAlias System.getenv("KEY_ALIAS")\n            keyPassword System.getenv("KEY_PASSWORD")\n        }\n    }\n}\n';
 }
 if (!gradle.includes("minifyEnabled true")) {
-  gradle += '\nandroid {\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled true\n            shrinkResources true\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"\n        }\n    }\n    splits {\n        abi {\n            enable true\n            reset()\n            include "arm64-v8a"\n            universalApk false\n        }\n    }\n}\n';
+  gradle += '\nandroid {\n    buildTypes {\n        release {\n            signingConfig signingConfigs.release\n            minifyEnabled ${minifyEnabled}\n            shrinkResources ${shrinkResources}\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"\n        }\n    }\n    splits {\n        abi {\n            enable true\n            reset()\n            include "arm64-v8a"\n            universalApk false\n        }\n    }\n}\n';
 }
 await writeFile(gradlePath, gradle, "utf8");
 
@@ -37,4 +40,4 @@ const propertiesPath = "android/gradle.properties";
 let properties = await readFile(propertiesPath, "utf8");
 if (!properties.includes("org.gradle.caching=true")) properties += "org.gradle.caching=true\n";
 await writeFile(propertiesPath, properties, "utf8");
-console.log("تم إعداد APK Release بإصدار " + version + " ومعمارية arm64-v8a.");
+console.log("تم إعداد APK " + (diagnosticBuild ? "تشخيصي دون R8" : "Release") + " بإصدار " + version + " ومعمارية arm64-v8a.");
