@@ -97,8 +97,7 @@ python3 - <<'PY'
 p='android/app/src/main/java/com/waselsms/app/MainActivity.java'
 s=open(p).read()
 if 'SmsBackgroundPlugin.class' not in s:
- s=s.replace('registerPlugin(BulkSmsPlugin.class);','registerPlugin(BulkSmsPlugin.class);
-  registerPlugin(SmsBackgroundPlugin.class);')
+ s=s.replace('registerPlugin(BulkSmsPlugin.class);','registerPlugin(BulkSmsPlugin.class);\n  registerPlugin(SmsBackgroundPlugin.class);')
 open(p,'w').write(s)
 p='android/app/src/main/AndroidManifest.xml'
 s=open(p).read()
