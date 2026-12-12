@@ -29,7 +29,8 @@ const rules = '-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMeth
   '-keep class com.waselsms.app.** { *; }\n' +
   '-keep class com.getcapacitor.** { *; }\n' +
   '-keep class org.sqlite.** { *; }\n' +
-  '-dontwarn org.sqlite.**\n';
+  '-dontwarn org.sqlite.**\n' +
+  '-dontwarn com.google.errorprone.annotations.**\n';
 await writeFile("android/app/proguard-rules.pro", rules, "utf8");
 
 const propertiesPath = "android/gradle.properties";
