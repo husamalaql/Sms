@@ -73,6 +73,9 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
  @Override public void onCreate(Bundle savedInstanceState) {
   registerPlugin(BulkSmsPlugin.class);
+  registerPlugin(SmsBackgroundPlugin.class);
+  registerPlugin(FilePickerPlugin.class);
+  registerPlugin(PdfSharePlugin.class);
   super.onCreate(savedInstanceState);
  }
 }
@@ -88,11 +91,14 @@ PY
 
 mkdir -p android/app/src/main/java/com/waselsms/app
 cp scripts/android-src/SmsBackgroundPlugin.java android/app/src/main/java/com/waselsms/app/SmsBackgroundPlugin.java
+cp scripts/android-src/FilePickerPlugin.java android/app/src/main/java/com/waselsms/app/FilePickerPlugin.java
+cp scripts/android-src/PdfSharePlugin.java android/app/src/main/java/com/waselsms/app/PdfSharePlugin.java
 python3 - <<'PY'
 p='android/app/src/main/java/com/waselsms/app/MainActivity.java'
 s=open(p).read()
 if 'SmsBackgroundPlugin.class' not in s:
- s=s.replace('registerPlugin(BulkSmsPlugin.class);','registerPlugin(BulkSmsPlugin.class);\n  registerPlugin(SmsBackgroundPlugin.class);')
+ s=s.replace('registerPlugin(BulkSmsPlugin.class);','registerPlugin(BulkSmsPlugin.class);
+  registerPlugin(SmsBackgroundPlugin.class);')
 open(p,'w').write(s)
 p='android/app/src/main/AndroidManifest.xml'
 s=open(p).read()
@@ -120,4 +126,30 @@ os.makedirs('android/app/src/main/res/mipmap-anydpi-v26', exist_ok=True)
 for n in ('ic_launcher.xml','ic_launcher_round.xml'):
  f='android/app/src/main/res/mipmap-anydpi-v26/'+n
  if os.path.exists(f): os.remove(f)
+PY
+
+# إعداد مشاركة ملفات PDF عبر مزود ملفات آمن دون كشف مسارات التطبيق.
+mkdir -p android/app/src/main/res/xml
+cat > android/app/src/main/res/xml/wasel_file_paths.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="shared_pdf" path="shared-pdf/" />
+</paths>
+XML
+python3 - <<'PY'
+p='android/app/src/main/AndroidManifest.xml'
+s=open(p).read()
+provider='''        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.waselsms.app.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/wasel_file_paths" />
+        </provider>
+'''
+if 'androidx.core.content.FileProvider' not in s:
+    s=s.replace('</application>',provider+'</application>')
+open(p,'w').write(s)
 PY
