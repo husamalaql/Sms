@@ -8,7 +8,6 @@ on:
       - "package.json"
       - "capacitor.config.json"
       - "scripts/**"
-      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -86,7 +85,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          VERSION=$(node -e "process.stdout.write(require('./package.json').version)")
+          SOURCE_APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          APK="android/app/build/outputs/apk/release/sms-${VERSION}-arm64-v8a-release.apk"
+          cp "$SOURCE_APK" "$APK"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "native-code: 'arm64-v8a'"
@@ -99,9 +101,9 @@ jobs:
           node --input-type=module <<'NODE'
           import { createHash } from 'node:crypto';
           import { readFile, writeFile } from 'node:fs/promises';
-          const fileName = 'app-arm64-v8a-release.apk';
-          const apk = await readFile('android/app/build/outputs/apk/release/' + fileName);
           const version = JSON.parse(await readFile('package.json','utf8')).version;
+          const fileName = 'sms-' + version + '-arm64-v8a-release.apk';
+          const apk = await readFile('android/app/build/outputs/apk/release/' + fileName);
           const manifest = {
             appId: 'com.waselsms.app',
             version,
@@ -124,7 +126,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wasel-sms-arm64-release
-          path: android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+          path: android/app/build/outputs/apk/release/sms-*-arm64-v8a-release.apk
           if-no-files-found: error
           retention-days: 30
       - name: Publish rolling GitHub Release
@@ -132,11 +134,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          VERSION=$(node -e "process.stdout.write(require('./package.json').version)")
+          APK="android/app/build/outputs/apk/release/sms-${VERSION}-arm64-v8a-release.apk"
           if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create apk-latest --title "واصل SMS Android Release" --notes "إصدار APK لمعمارية arm64-v8a." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+            gh release create apk-latest --title "واصل" --notes "إصدار APK لمعمارية arm64-v8a." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           fi
-          gh release upload apk-latest "$APK" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit apk-latest --title "واصل" --repo "$GITHUB_REPOSITORY"
+          while IFS= read -r old_asset; do
+            [[ -z "$old_asset" ]] || gh release delete-asset apk-latest "$old_asset" --yes --repo "$GITHUB_REPOSITORY"
+          done < <(gh release view apk-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          gh release upload apk-latest "$APK" --repo "$GITHUB_REPOSITORY"
           git fetch origin main
           git checkout -B publish-apk-manifest origin/main
           cp /tmp/apk-update-manifest.json apk-update-manifest.json
