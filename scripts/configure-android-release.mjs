@@ -40,4 +40,4 @@ const propertiesPath = "android/gradle.properties";
 let properties = await readFile(propertiesPath, "utf8");
 if (!properties.includes("org.gradle.caching=true")) properties += "org.gradle.caching=true\n";
 await writeFile(propertiesPath, properties, "utf8");
-console.log("تم إعداد APK " + (diagnosticBuild ? "تشخيصي دون R8" : "Release") + " بإصدار " + version + " ومعمارية arm64-v8a.");
+console.log("تم إعداد APK " + (diagnosticBuild ? "تشخيصي دون R8" : "Release") + " بإصدار " + version + " ومعمارية arm64-v8a. minifyEnabled=" + minifyEnabled + ", shrinkResources=" + shrinkResources);
