@@ -13,6 +13,7 @@ import android.text.TextPaint;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.*;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
 
@@ -45,7 +46,7 @@ public class PdfSharePlugin extends Plugin {
             int y = drawText(canvas, title, titlePaint, MARGIN, MARGIN + 10);
             y += 18;
             for (int index = 0; index < rows.length(); index++) {
-                JSObject row = rows.getJSONObject(index);
+                JSONObject row = rows.getJSONObject(index);
                 String phone = row.optString("phone", "");
                 String message = row.optString("message", "");
                 String date = row.optString("date", "");
