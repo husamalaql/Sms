@@ -62,9 +62,13 @@ jobs:
         run: |
           set -euo pipefail
           if ! gh release view ota-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create ota-latest "/tmp/$ASSET" --title "واصل SMS OTA Updates" --notes "حزم تحديث واجهة واصل SMS." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
+            gh release create ota-latest "/tmp/$ASSET" --title "واصل - تحديثات OTA" --notes "حزم تحديث واجهة واصل SMS." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           else
-            gh release upload ota-latest "/tmp/$ASSET" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit ota-latest --title "واصل - تحديثات OTA" --repo "$GITHUB_REPOSITORY"
+            while IFS= read -r old_asset; do
+              [[ -z "$old_asset" ]] || gh release delete-asset ota-latest "$old_asset" --yes --repo "$GITHUB_REPOSITORY"
+            done < <(gh release view ota-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+            gh release upload ota-latest "/tmp/$ASSET" --repo "$GITHUB_REPOSITORY"
           fi
       - name: Publish OTA manifest
         env:
