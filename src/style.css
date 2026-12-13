@@ -111,3 +111,64 @@ tbody tr:nth-child(even):where(:not(.stock-message-dialog *)){background:#f5f7fa
 .update-button:where(:not(.stock-message-dialog *)){border:1px solid #7896c4;background:#e5edfa;color:#194d98}
 button:focus-visible:where(:not(.stock-message-dialog *)),input:focus-visible:where(:not(.stock-message-dialog *)),select:focus-visible:where(:not(.stock-message-dialog *)){outline:2px solid #3569b7;outline-offset:2px}
 .search-wrap input:focus-visible:where(:not(.stock-message-dialog *)){outline:0;outline-offset:0}
+
+
+/* تعرض الإعدادات كلوحة سفلية جزئية قابلة للتوسيع والسحب للإغلاق. */
+#settingsModal.settings-modal {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: rgba(16, 27, 53, .48);
+  backdrop-filter: blur(3px);
+}
+#settingsModal .settings-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  height: min(72dvh, 620px);
+  max-height: 94dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d8e0eb;
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  transform: translateY(100%);
+  transition: transform .28s ease, height .28s ease;
+  will-change: transform;
+}
+#settingsModal.is-open .settings-dialog { transform: translateY(0); }
+#settingsModal .settings-dialog.expanded { height: 94dvh; }
+#settingsModal .settings-dialog.dragging { transition: none; }
+.settings-sheet-handle {
+  flex: 0 0 auto;
+  padding: 9px 18px 2px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.settings-sheet-handle:active { cursor: grabbing; }
+.settings-sheet-grip {
+  display: block;
+  width: 38px;
+  height: 4px;
+  margin: 0 auto 13px;
+  border-radius: 8px;
+  background: #aab5c5;
+}
+#settingsModal .settings-sheet-handle .section-head { margin: 0; min-height: 36px; }
+.settings-sheet-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 19px 22px;
+  -webkit-overflow-scrolling: touch;
+}
+#settingsModal .settings-sheet-content .field { margin-top: 12px; }
+#settingsModal .settings-sheet-content .settings-option { margin-top: 15px; }
+#settingsModal .settings-sheet-content .update-button { margin-top: 17px; }
+@media (prefers-reduced-motion: reduce) {
+  #settingsModal .settings-dialog { transition: none; }
+}
