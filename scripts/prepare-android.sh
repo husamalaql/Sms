@@ -89,7 +89,7 @@ needle='<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
 perms='\n    <uses-permission android:name="android.permission.SEND_SMS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />'
 if 'android.permission.SEND_SMS' not in s: s=s.replace(needle,needle+perms)
 if 'android.permission.REQUEST_INSTALL_PACKAGES' not in s:
-    s=s.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\\n</manifest>')
+    s=s.replace('</manifest>', '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>')
 if 'android.permission.READ_CONTACTS' not in s: s=s.replace(needle,needle+'\n    <uses-permission android:name="android.permission.READ_CONTACTS" />')
 open(p,'w').write(s)
 PY
