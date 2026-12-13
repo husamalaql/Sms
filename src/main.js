@@ -405,15 +405,16 @@ async function clearImportedData() {
   state.queueStarted=false;state.reportShown=false;state.cancelRequested=false;state.startedAt=0;
   state.pendingRows=[];state.pendingSource=null;updateHome();
 }
-async function sharePdf(rows,title,range={}) {
+// ينسّق التاريخ بصيغة اليوم/الشهر/السنة المستخدمة في عناوين تقارير PDF.
+function formatPdfDate(value) {
+  const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match?match[3]+'/'+match[2]+'/'+match[1]:String(value||'');
+}
+async function sharePdf(rows,title) {
   if(!rows.length){setNotice('لا توجد رسائل لمشاركتها.','warning');return;}
   if(!isAndroid){setNotice('مشاركة PDF متاحة من تطبيق Android.','warning');return;}
   try {
-    await PdfShare.sharePdf({
-      title, rows,
-      startDate:range.startDate||rows[0]?.date||'',
-      endDate:range.endDate||rows[rows.length-1]?.date||''
-    });
+    await PdfShare.sharePdf({title,rows});
   } catch(error) {setNotice(error.message||'تعذرت مشاركة ملف PDF.','error');}
 }
 async function finishCampaign(result) {
@@ -436,7 +437,8 @@ async function finishCampaign(result) {
       phone:row.phone,message:row.message,date:new Date(row.sentAt||Date.now()).toLocaleDateString('en-GB'),
       time:new Date(row.sentAt||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})
     }));
-    await sharePdf(sentRows,'تقرير الرسائل المرسلة');
+    const reportDate=new Date(state.startedAt||Date.now()).toLocaleDateString('en-GB');
+    await sharePdf(sentRows,'تقرير الرسائل التي تم ارسالها بتاريخ '+reportDate);
   }
   await clearImportedData();
 }
@@ -492,7 +494,8 @@ $('#historyPdf').onclick=()=>{
     const date=new Date(Number(row.sent_at));
     return {phone:row.phone,message:row.message,date:date.toLocaleDateString('en-GB'),time:date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})};
   });
-  return sharePdf(rows,'سجل الرسائل',{startDate:$('#historyFrom').value,endDate:$('#historyTo').value});
+  const fromDate=formatPdfDate($('#historyFrom').value),toDate=formatPdfDate($('#historyTo').value);
+  return sharePdf(rows,'سجل الرسائل من تاريخ '+fromDate+' الى تاريخ '+toDate);
 };
 
 let settingsBackListener = null;
