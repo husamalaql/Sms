@@ -492,6 +492,7 @@ updateContactSearchLabels();
 $('#showContactNames').onchange=async(event)=>{
   if(!event.target.checked) {
     state.showContactNames=false;
+    state.contacts=[];state.contactNames=new Map();
     localStorage.setItem('wasel_show_contact_names','false');
     updateContactSearchLabels();renderRows();renderHistory();
     return;
