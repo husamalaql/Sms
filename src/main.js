@@ -120,7 +120,7 @@ app.innerHTML = `
     <div class="field"><label for="sim">شريحة الاتصال</label><select id="sim"><option value="-1">الشريحة الافتراضية</option></select><small id="simNote"></small></div>
     <label class="settings-option" for="showContactNames"><span>عرض أسماء جهات الاتصال</span><input id="showContactNames" type="checkbox" /></label>
     <button id="checkUpdate" class="btn update-button" type="button">
-      <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg>
+      <svg viewBox="0 0 24 24"><path d="M20 7v5h-5"/><path d="M4.8 9A8 8 0 0 1 18 6l2 6"/><path d="M4 17v-5h5"/><path d="M19.2 15A8 8 0 0 1 6 18l-2-6"/></svg>
       البحث عن تحديث
     </button>
     <p id="versionText" class="version-text">الإصدار : 1.0.0</p>
