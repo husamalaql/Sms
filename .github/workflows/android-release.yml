@@ -4,10 +4,14 @@ on:
     branches:
       - main
       - feature/sms-import-ui-release-arm64
+      - feature/sms-report-icon-fixes
     paths:
       - "package.json"
       - "capacitor.config.json"
       - "scripts/**"
+      - "src/**"
+      - "index.html"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 permissions:
   contents: write
@@ -54,6 +58,12 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - name: Ensure ImageMagick is available
+        run: |
+          if ! command -v magick >/dev/null 2>&1 && ! command -v convert >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+          fi
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build web assets

@@ -112,24 +112,55 @@ if 'QueueService' not in s:
 open(p,'w').write(s)
 PY
 
-# Install the Wasel SMS launcher icon in all Android density buckets.
-mkdir -p scripts/android-src android/app/src/main/res/mipmap-mdpi android/app/src/main/res/mipmap-hdpi android/app/src/main/res/mipmap-xhdpi android/app/src/main/res/mipmap-xxhdpi android/app/src/main/res/mipmap-xxxhdpi
+# ينشئ أيقونات مشغّل متوافقة مع كثافات الشاشات وأيقونات Android التكيفية.
+ICON_SOURCE="scripts/android-src/wasel-launcher.png"
+if command -v magick >/dev/null 2>&1; then
+  IMAGE_TOOL="magick"
+elif command -v convert >/dev/null 2>&1; then
+  IMAGE_TOOL="convert"
+else
+  echo "ImageMagick is required to generate Android launcher icon densities." >&2
+  exit 1
+fi
+declare -A ICON_SIZES=([mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192)
 for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-  cp scripts/android-src/wasel-launcher.png "android/app/src/main/res/mipmap-${density}/ic_launcher.png"
-  cp scripts/android-src/wasel-launcher.png "android/app/src/main/res/mipmap-${density}/ic_launcher_round.png"
+  size="${ICON_SIZES[$density]}"
+  directory="android/app/src/main/res/mipmap-${density}"
+  mkdir -p "$directory"
+  if [[ "$IMAGE_TOOL" == "magick" ]]; then
+    magick "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher.png"
+    magick "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher_round.png"
+  else
+    convert "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher.png"
+    convert "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher_round.png"
+  fi
 done
-python3 - <<'PY'
-p='android/app/src/main/AndroidManifest.xml'
-s=open(p).read()
-s=s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher"')
-s=s.replace('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@mipmap/ic_launcher_round"')
-# Force the custom raster launcher assets instead of template adaptive icons.
-import os
-os.makedirs('android/app/src/main/res/mipmap-anydpi-v26', exist_ok=True)
-for n in ('ic_launcher.xml','ic_launcher_round.xml'):
- f='android/app/src/main/res/mipmap-anydpi-v26/'+n
- if os.path.exists(f): os.remove(f)
-PY
+mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+if [[ "$IMAGE_TOOL" == "magick" ]]; then
+  magick "$ICON_SOURCE" -resize 432x432 android/app/src/main/res/drawable-nodpi/wasel_launcher_foreground.png
+else
+  convert "$ICON_SOURCE" -resize 432x432 android/app/src/main/res/drawable-nodpi/wasel_launcher_foreground.png
+fi
+cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/wasel_launcher_background" />
+    <foreground android:drawable="@drawable/wasel_launcher_foreground" />
+</adaptive-icon>
+XML
+cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/wasel_launcher_background" />
+    <foreground android:drawable="@drawable/wasel_launcher_foreground" />
+</adaptive-icon>
+XML
+cat > android/app/src/main/res/values/wasel_launcher_colors.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wasel_launcher_background">#0755C9</color>
+</resources>
+XML
 
 # إعداد مشاركة ملفات PDF عبر مزود ملفات آمن دون كشف مسارات التطبيق.
 mkdir -p android/app/src/main/res/xml

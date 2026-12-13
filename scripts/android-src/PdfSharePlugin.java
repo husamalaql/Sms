@@ -16,62 +16,94 @@ import com.getcapacitor.annotation.*;
 import org.json.JSONObject;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 @CapacitorPlugin(name = "PdfShare")
 public class PdfSharePlugin extends Plugin {
     private static final int PAGE_WIDTH = 595;
     private static final int PAGE_HEIGHT = 842;
     private static final int MARGIN = 36;
+    private static final int TABLE_TOP = 116;
+    private static final int HEADER_HEIGHT = 30;
+    private static final int FOOTER_LINE = PAGE_HEIGHT - MARGIN - 20;
+    private static final int[] COLUMN_WIDTHS = {96, 58, 220, 104, 45};
+    private static final String[] COLUMN_TITLES = {"التاريخ", "الوقت", "الرسالة", "الرقم", "تسلسل"};
 
-    // ينشئ ملف PDF متعدد الصفحات بنص عربي قابل للقراءة ثم يفتحه في نافذة المشاركة.
+    // يحوّل سجل الرسائل إلى جدول عربي منسق مع تكرار رأس الجدول وترقيم كل صفحة.
     @PluginMethod
     public void sharePdf(PluginCall call) {
         JSArray rows = call.getArray("rows");
         String title = call.getString("title");
+        String startDate = formatDate(call.getString("startDate"));
+        String endDate = formatDate(call.getString("endDate"));
         if (title == null || title.trim().isEmpty()) title = "سجل الرسائل";
         if (rows == null) rows = new JSArray();
+
         PdfDocument document = new PdfDocument();
-        TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        titlePaint.setColor(0xff172b4d);
-        titlePaint.setTextSize(19);
-        titlePaint.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        TextPaint bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        bodyPaint.setColor(0xff263650);
-        bodyPaint.setTextSize(11);
+        TextPaint titlePaint = createPaint(18, 0xff172b4d, true);
+        TextPaint datePaint = createPaint(10, 0xff52617a, false);
+        TextPaint headerPaint = createPaint(10, 0xff243650, true);
+        TextPaint bodyPaint = createPaint(9, 0xff263650, false);
+        TextPaint footerPaint = createPaint(9, 0xff66758d, false);
 
         try {
-            int pageNumber = 1;
-            PdfDocument.Page page = startPage(document, pageNumber);
-            Canvas canvas = page.getCanvas();
-            int y = drawText(canvas, title, titlePaint, MARGIN, MARGIN + 10);
-            y += 18;
-            for (int index = 0; index < rows.length(); index++) {
-                JSONObject row = rows.getJSONObject(index);
+            List<ReportRow> reportRows = new ArrayList<>();
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject row = rows.getJSONObject(i);
                 String phone = row.optString("phone", "");
                 String message = row.optString("message", "");
                 String date = row.optString("date", "");
                 String time = row.optString("time", "");
-                String content = "رقم الهاتف: " + phone + "\nالتاريخ: " + date + "    الوقت: " + time + "\nالرسالة: " + message;
-                StaticLayout layout = makeLayout(content, bodyPaint, PAGE_WIDTH - (MARGIN * 2) - 20);
-                int blockHeight = layout.getHeight() + 22;
-                if (y + blockHeight > PAGE_HEIGHT - MARGIN) {
-                    document.finishPage(page);
-                    page = startPage(document, ++pageNumber);
-                    canvas = page.getCanvas();
-                    y = MARGIN + 10;
+                if (startDate.isEmpty() && i == 0) startDate = date;
+                if (endDate.isEmpty()) endDate = date;
+                String[] cells = {date, time, message, phone, String.valueOf(i + 1)};
+                StaticLayout[] layouts = new StaticLayout[cells.length];
+                int rowHeight = 0;
+                for (int column = 0; column < cells.length; column++) {
+                    int width = COLUMN_WIDTHS[column] - 10;
+                    layouts[column] = makeLayout(cells[column], bodyPaint, width,
+                        column == 2 ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER,
+                        column == 2 ? TextDirectionHeuristics.RTL : TextDirectionHeuristics.FIRSTSTRONG_RTL);
+                    rowHeight = Math.max(rowHeight, layouts[column].getHeight());
                 }
-                Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-                border.setColor(0xffe2e8f0);
-                border.setStyle(Paint.Style.STROKE);
-                border.setStrokeWidth(1);
-                canvas.drawRoundRect(MARGIN, y, PAGE_WIDTH - MARGIN, y + blockHeight - 7, 8, 8, border);
-                canvas.save();
-                canvas.translate(MARGIN + 10, y + 8);
-                layout.draw(canvas);
-                canvas.restore();
-                y += blockHeight;
+                reportRows.add(new ReportRow(layouts, rowHeight + 12));
             }
-            document.finishPage(page);
+
+            List<List<ReportRow>> pages = paginate(reportRows);
+            if (pages.isEmpty()) pages.add(new ArrayList<>());
+            for (int pageIndex = 0; pageIndex < pages.size(); pageIndex++) {
+                PdfDocument.Page page = document.startPage(new PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageIndex + 1).create());
+                Canvas canvas = page.getCanvas();
+                Paint background = new Paint();
+                background.setColor(0xffffffff);
+                canvas.drawPaint(background);
+
+                drawLayout(canvas, makeLayout(title, titlePaint, PAGE_WIDTH - 2 * MARGIN,
+                    Layout.Alignment.ALIGN_NORMAL, TextDirectionHeuristics.RTL), MARGIN, 30);
+                String dateRange = "من " + startDate + "     إلى " + endDate;
+                drawLayout(canvas, makeLayout(dateRange, datePaint, PAGE_WIDTH - 2 * MARGIN,
+                    Layout.Alignment.ALIGN_OPPOSITE, TextDirectionHeuristics.RTL), MARGIN, 59);
+                Paint rule = new Paint(Paint.ANTI_ALIAS_FLAG);
+                rule.setColor(0xff9aa9bd);
+                rule.setStrokeWidth(1.1f);
+                canvas.drawLine(MARGIN, 91, PAGE_WIDTH - MARGIN, 91, rule);
+
+                drawTableHeader(canvas, headerPaint);
+                int y = TABLE_TOP + HEADER_HEIGHT;
+                for (ReportRow row : pages.get(pageIndex)) {
+                    drawTableRow(canvas, row, bodyPaint, y);
+                    y += row.height;
+                }
+                rule.setColor(0xffd5dde8);
+                rule.setStrokeWidth(0.8f);
+                canvas.drawLine(MARGIN, FOOTER_LINE, PAGE_WIDTH - MARGIN, FOOTER_LINE, rule);
+                drawLayout(canvas, makeLayout((pageIndex + 1) + "/" + pages.size(), footerPaint,
+                    PAGE_WIDTH - 2 * MARGIN, Layout.Alignment.ALIGN_CENTER, TextDirectionHeuristics.LTR),
+                    MARGIN, FOOTER_LINE + 5);
+                document.finishPage(page);
+            }
+
             File directory = new File(getContext().getCacheDir(), "shared-pdf");
             if (!directory.exists() && !directory.mkdirs()) throw new IllegalStateException("تعذر إنشاء مجلد PDF.");
             File file = new File(directory, "wasel-" + System.currentTimeMillis() + ".pdf");
@@ -96,30 +128,103 @@ public class PdfSharePlugin extends Plugin {
         }
     }
 
-    private PdfDocument.Page startPage(PdfDocument document, int number) {
-        PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, number).create();
-        PdfDocument.Page page = document.startPage(info);
-        Paint background = new Paint();
-        background.setColor(0xffffffff);
-        page.getCanvas().drawPaint(background);
-        return page;
+    private List<List<ReportRow>> paginate(List<ReportRow> rows) {
+        List<List<ReportRow>> pages = new ArrayList<>();
+        List<ReportRow> page = new ArrayList<>();
+        int y = TABLE_TOP + HEADER_HEIGHT;
+        int bottom = FOOTER_LINE - 8;
+        for (ReportRow row : rows) {
+            if (!page.isEmpty() && y + row.height > bottom) {
+                pages.add(page);
+                page = new ArrayList<>();
+                y = TABLE_TOP + HEADER_HEIGHT;
+            }
+            page.add(row);
+            y += row.height;
+        }
+        if (!page.isEmpty()) pages.add(page);
+        return pages;
     }
 
-    private int drawText(Canvas canvas, String text, TextPaint paint, int x, int y) {
-        StaticLayout layout = makeLayout(text, paint, PAGE_WIDTH - (MARGIN * 2));
+    private void drawTableHeader(Canvas canvas, TextPaint paint) {
+        int x = MARGIN;
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(0xffedf2f8);
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setColor(0xffcbd5e1);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(0.8f);
+        for (int i = 0; i < COLUMN_WIDTHS.length; i++) {
+            int width = COLUMN_WIDTHS[i];
+            canvas.drawRect(x, TABLE_TOP, x + width, TABLE_TOP + HEADER_HEIGHT, fill);
+            canvas.drawRect(x, TABLE_TOP, x + width, TABLE_TOP + HEADER_HEIGHT, border);
+            StaticLayout label = makeLayout(COLUMN_TITLES[i], paint, width - 6,
+                Layout.Alignment.ALIGN_CENTER, TextDirectionHeuristics.RTL);
+            drawLayout(canvas, label, x + 3, TABLE_TOP + (HEADER_HEIGHT - label.getHeight()) / 2);
+            x += width;
+        }
+    }
+
+    private void drawTableRow(Canvas canvas, ReportRow row, TextPaint paint, int y) {
+        int x = MARGIN;
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setColor(0xffdce3ed);
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(0.65f);
+        for (int i = 0; i < COLUMN_WIDTHS.length; i++) {
+            int width = COLUMN_WIDTHS[i];
+            canvas.drawRect(x, y, x + width, y + row.height, border);
+            StaticLayout layout = row.cells[i];
+            int textY = y + (row.height - layout.getHeight()) / 2;
+            canvas.save();
+            canvas.clipRect(x + 4, y + 2, x + width - 4, y + row.height - 2);
+            drawLayout(canvas, layout, x + 5, textY);
+            canvas.restore();
+            x += width;
+        }
+    }
+
+    private TextPaint createPaint(float size, int color, boolean bold) {
+        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(color);
+        paint.setTextSize(size);
+        paint.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        return paint;
+    }
+
+    private StaticLayout makeLayout(String text, TextPaint paint, int width,
+            Layout.Alignment alignment, android.text.TextDirectionHeuristic direction) {
+        String value = text == null ? "" : text;
+        return StaticLayout.Builder.obtain(value, 0, value.length(), paint, Math.max(1, width))
+            .setAlignment(alignment)
+            .setTextDirection(direction)
+            .setIncludePad(true)
+            .setLineSpacing(1, 1.0f)
+            .build();
+    }
+
+    private void drawLayout(Canvas canvas, StaticLayout layout, int x, int y) {
         canvas.save();
         canvas.translate(x, y);
         layout.draw(canvas);
         canvas.restore();
-        return y + layout.getHeight();
     }
 
-    private StaticLayout makeLayout(String text, TextPaint paint, int width) {
-        return StaticLayout.Builder.obtain(text, 0, text.length(), paint, width)
-            .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
-            .setTextDirection(TextDirectionHeuristics.RTL)
-            .setIncludePad(true)
-            .setLineSpacing(2, 1.0f)
-            .build();
+    private String formatDate(String value) {
+        if (value == null) return "";
+        String date = value.trim();
+        if (date.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            return date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4);
+        }
+        return date;
+    }
+
+    private static class ReportRow {
+        final StaticLayout[] cells;
+        final int height;
+        ReportRow(StaticLayout[] cells, int height) {
+            this.cells = cells;
+            this.height = height;
+        }
     }
 }
