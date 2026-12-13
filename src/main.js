@@ -426,7 +426,7 @@ async function finishCampaign(result) {
   }
   const choice=await showDialog({
     type:'success',title:'تقرير الإرسال',
-    message:['إجمالي الرسائل: '+state.rows.length,'تم الإرسال: '+state.sent,'فشل الإرسال: '+state.failed].join('\\n'),
+    message:['إجمالي الرسائل: '+state.rows.length,'تم الإرسال: '+state.sent,'فشل الإرسال: '+state.failed].join('\n'),
     actions:[{label:'مشاركة PDF',value:'share',type:'success'},{label:'إلغاء',value:'close',type:'info'}]
   });
   if(choice==='share') {
