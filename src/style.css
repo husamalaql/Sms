@@ -73,3 +73,40 @@ tbody tr:nth-child(even){background:#fbfcfe}.empty{text-align:center;color:#95a0
 @media (max-width: 380px) { .stock-message-panel { padding: 22px 16px 0; } .stock-message-content { padding: 16px 13px 13px; } .stock-message-text { font-size: 13px; } }
 @media(max-width:650px){main{padding:11px 9px}.history-filter-panel{margin-inline:9px}#historyPage main{padding:11px 0}.panel{padding:12px}.history-table-panel{padding:0}.import-panel{padding:15px 12px}.messages-panel{padding:12px 0 0}.fields-grid{gap:8px}.field select:where(:not(.dialog *):not(.stock-message-dialog *)),.field input:where(:not(.dialog *):not(.stock-message-dialog *)){padding:7px 8px;font-size:13.8px}.send-actions{gap:6px}.send-actions .btn:where(:not(.dialog *):not(.stock-message-dialog *)){font-size:12.65px}}
 @media print{body *{visibility:hidden!important}#historyPage,#historyPage *{visibility:visible!important}#historyPage{display:block!important;position:absolute!important;inset:0!important;width:100%!important;background:#fff!important}#historyPage .history-bar .history-actions,#historyPage .history-filter-panel{display:none!important}#historyPage main{max-width:none;margin:0;padding:0}#historyPage .history-table-panel{border:0;box-shadow:none}#historyPage .table-wrap{overflow:visible!important}#historyPage table{min-width:0!important;width:100%!important}}
+
+
+/* يرفع وضوح حدود المكونات وحالات التفاعل في الواجهة مع استثناء نوافذ الرسائل. */
+.panel:where(:not(.stock-message-dialog *)){border-color:#d1dae7;box-shadow:0 3px 15px #182d4a0d}
+.icon-btn:where(:not(.stock-message-dialog *)){border-color:#ffffff45;background:#ffffff1c}
+.import-button:where(:not(.stock-message-dialog *)){border-color:#789bd1;background:#e8f0ff;color:#194d98}
+.import-icon:where(:not(.stock-message-dialog *)){background:#d5e3fb;color:#194d98}
+.helper-text:where(:not(.stock-message-dialog *)),.source-label:where(:not(.stock-message-dialog *)){color:#596a83}
+.field label:where(:not(.stock-message-dialog *)){color:#35445c}
+.field select:where(:not(.stock-message-dialog *)),.field input:where(:not(.stock-message-dialog *)){border-color:#aab7c9;background:#fff;color:#1d2b42}
+.field select:focus:where(:not(.stock-message-dialog *)),.field input:focus:where(:not(.stock-message-dialog *)){border-color:#3569b7;box-shadow:0 0 0 3px #3569b72b}
+.field input:where(:not(.stock-message-dialog *))::placeholder,.search-wrap input:where(:not(.stock-message-dialog *))::placeholder{color:#66758b;opacity:1}
+.field small:where(:not(.stock-message-dialog *)){color:#65738a}
+.btn:where(:not(.stock-message-dialog *)){border-color:transparent}
+.btn.primary:where(:not(.stock-message-dialog *)){background:#2058a8;border-color:#17498f;color:#fff}
+.btn.light:where(:not(.stock-message-dialog *)){border-color:#b9c6d7;background:#e8edf4;color:#34445d}
+.btn.danger:where(:not(.stock-message-dialog *)){border-color:#e5b6bf;background:#ffeaed;color:#a32336}
+.search-wrap:where(:not(.stock-message-dialog *)){border-color:#b7c3d3;background:#fff}
+.search-wrap:focus-within:where(:not(.stock-message-dialog *)){border-color:#3569b7;box-shadow:0 0 0 3px #3569b725}
+.search-wrap svg:where(:not(.stock-message-dialog *)){stroke:#64748b}
+.table-frame:where(:not(.stock-message-dialog *)){border-color:#c8d2e0}
+th:where(:not(.stock-message-dialog *)){background:#e9eef5;color:#40516b}
+td:where(:not(.stock-message-dialog *)){border-top-color:#dce3ec;color:#293a53}
+tbody tr:nth-child(even):where(:not(.stock-message-dialog *)){background:#f5f7fa}
+.empty:where(:not(.stock-message-dialog *)){color:#64748b}
+.state-sent:where(:not(.stock-message-dialog *)){color:#087b55}
+.state-failed:where(:not(.stock-message-dialog *)){color:#b42335}
+.state-pending:where(:not(.stock-message-dialog *)){color:#596a83}
+.progress:where(:not(.stock-message-dialog *)){background:#dce4ef}
+.progress-label:where(:not(.stock-message-dialog *)){color:#4e5f78}
+#progressState:where(:not(.stock-message-dialog *)),.version-text:where(:not(.stock-message-dialog *)){color:#53647d}
+.settings-dialog .settings-option{border-color:#b9c6d7;background:#f5f7fa;color:#35445c}
+.settings-dialog .settings-option input{accent-color:#2058a8}
+.settings-dialog #settingsClose{border:1px solid #b42335;background:#c62838;color:#fff}
+.settings-dialog #settingsClose:active{background:#a91f30}
+.update-button:where(:not(.stock-message-dialog *)){border:1px solid #7896c4;background:#e5edfa;color:#194d98}
+button:focus-visible:where(:not(.stock-message-dialog *)),input:focus-visible:where(:not(.stock-message-dialog *)),select:focus-visible:where(:not(.stock-message-dialog *)){outline:2px solid #3569b7;outline-offset:2px}
