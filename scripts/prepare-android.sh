@@ -242,8 +242,8 @@ paths_tree = ET.parse(resource_path)
 paths_root = paths_tree.getroot()
 updates_path = next(
     (item for item in paths_root.findall('files-path')
-     if item.get(android_name) == 'apk_updates'
-     and item.get('{'+android_ns+'}path') == 'updates/'),
+     if item.get('name') == 'apk_updates'
+     and item.get('path') == 'updates/'),
     None
 )
 if updates_path is None:
