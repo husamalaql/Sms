@@ -14,13 +14,15 @@ const BulkSms = registerPlugin('BulkSms');
 const BackgroundSms = registerPlugin('SmsBackground');
 const FilePicker = registerPlugin('FilePicker');
 const PdfShare = registerPlugin('PdfShare');
+const Contacts = registerPlugin('Contacts');
 const $ = (selector) => document.querySelector(selector);
 const isAndroid = Capacitor.getPlatform() === 'android';
 const state = {
   rows: [], history: [], db: null, simId: -1, running: false, paused: false,
   queueStarted: false, reportShown: false, sent: 0, failed: 0, startedAt: 0,
   pendingSource: null, pendingRows: [], sourceKind: '', sourceNames: [],
-  currentSource: '', cancelRequested: false
+  currentSource: '', cancelRequested: false,
+  contacts: [], contactNames: new Map(), showContactNames: localStorage.getItem('wasel_show_contact_names') === 'true'
 };
 const app = $('#app');
 
@@ -116,6 +118,7 @@ app.innerHTML = `
   <div class="dialog settings-dialog">
     <div class="section-head"><h2>الإعدادات</h2><button id="settingsClose" class="icon-btn close-btn" type="button" aria-label="إغلاق">×</button></div>
     <div class="field"><label for="sim">شريحة الاتصال</label><select id="sim"><option value="-1">الشريحة الافتراضية</option></select><small id="simNote"></small></div>
+    <label class="settings-option" for="showContactNames"><span>عرض أسماء جهات الاتصال</span><input id="showContactNames" type="checkbox" /></label>
     <button id="checkUpdate" class="btn update-button" type="button">
       <svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg>
       البحث عن تحديث
@@ -129,6 +132,28 @@ app.innerHTML = `
 
 const norm = (value) => String(value ?? '').trim();
 const todayLocal = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+$('#historyFrom').value=todayLocal();
+$('#historyTo').value=todayLocal();
+const normalizePhone = (value) => String(value ?? '').replace(/\D/g,'').replace(/^00/,'');
+function getContactName(phone) {
+  return state.showContactNames ? (state.contactNames.get(normalizePhone(phone)) || '') : '';
+}
+function updateContactSearchLabels() {
+  const placeholder=state.showContactNames?'بحث بالاسم أو الرقم أو الرسالة':'بحث بالرقم أو الرسالة';
+  $('#search').placeholder=placeholder;
+  $('#historySearch').placeholder=state.showContactNames?'بحث بالاسم أو الرقم أو الرسالة':'بحث بالرقم أو الرسالة';
+}
+async function loadContactNames() {
+  if(!isAndroid)throw new Error('عرض أسماء جهات الاتصال متاح في تطبيق Android فقط.');
+  const result=await Contacts.getContacts();
+  const names=new Map();
+  (result.contacts||[]).forEach((contact)=>{
+    const number=normalizePhone(contact.number),name=norm(contact.name);
+    if(number&&name&&!names.has(number))names.set(number,name);
+  });
+  state.contacts=result.contacts||[];
+  state.contactNames=names;
+}
 const semverCompare = (a,b) => {
   const left=String(a||'0').split('.').map(Number), right=String(b||'0').split('.').map(Number);
   for(let i=0;i<Math.max(left.length,right.length);i++){const diff=(left[i]||0)-(right[i]||0);if(diff)return diff>0?1:-1;}
@@ -292,20 +317,23 @@ function updateHome() {
   $('#progressCount').textContent=done+' من '+total;$('#shown').textContent=total+' رسالة';
   $('#start').disabled=!total||state.running||(done>=total&&!state.paused);
   $('#start').textContent=state.paused?'استكمال الإرسال':'بدء الإرسال';
-  $('#pause').disabled=!state.running;$('#cancel').disabled=!state.running&&!state.paused;
+  $('#pause').disabled=!state.running;
+  $('#cancel').disabled=!state.rows.length&&!state.running&&!state.paused;
+  $('#cancel').textContent=state.running||state.paused?'إلغاء الإرسال':'إلغاء العملية';
   $('#progressState').textContent=state.running?'جارٍ الإرسال':state.paused?'متوقف مؤقتاً':done===total&&total?'اكتمل':'جاهز';
   renderRows();
 }
 function renderRows() {
   const query=norm($('#search').value).toLowerCase(),body=$('#rows');
   body.replaceChildren();
-  const filtered=state.rows.filter((row)=>row.phone.toLowerCase().includes(query)||row.message.toLowerCase().includes(query)).slice(0,500);
+  const filtered=state.rows.filter((row)=>row.phone.toLowerCase().includes(query)||getContactName(row.phone).toLowerCase().includes(query)||row.message.toLowerCase().includes(query)).slice(0,500);
   if(!filtered.length) {
     const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=3;td.className='empty';td.textContent='لا توجد رسائل';tr.append(td);body.append(tr);return;
   }
   filtered.forEach((row)=>{
     const tr=document.createElement('tr');
-    [row.phone,row.message,row.status==='sent'?'تم الإرسال':row.status==='failed'?'فشل':'في الانتظار'].forEach((value,index)=>{
+    const phoneLabel=getContactName(row.phone)||row.phone;
+    [phoneLabel,row.message,row.status==='sent'?'تم الإرسال':row.status==='failed'?'فشل':'في الانتظار'].forEach((value,index)=>{
       const td=document.createElement('td');td.textContent=value;if(index===2)td.className='state-'+row.status;tr.append(td);
     });
     body.append(tr);
@@ -351,6 +379,14 @@ $('#pause').onclick=async()=>{
   catch(error){setNotice(error.message||'تعذر إيقاف الإرسال.','error');}
 };
 $('#cancel').onclick=async()=>{
+  if(!state.running&&!state.paused) {
+    if(!state.rows.length)return;
+    const choice=await confirmAction('تأكيد إلغاء العملية','سيتم إلغاء إرسال الرسائل ومسح البيانات المستوردة. هل تريد المتابعة؟','إلغاء العملية');
+    if(choice!=='confirm')return;
+    await clearImportedData();
+    setNotice('تم إلغاء العملية ومسح البيانات المستوردة.','success');
+    return;
+  }
   const choice=await confirmAction('تأكيد إلغاء الإرسال','سيتم إيقاف الحملة ومسح بيانات الملف المستورد بعد إيقاف الإرسال. هل تريد المتابعة؟','إلغاء الإرسال');
   if(choice!=='confirm')return;
   try{await BackgroundSms.cancelBackgroundQueue();state.cancelRequested=true;setNotice('جارٍ إلغاء الإرسال...','warning');}
@@ -428,7 +464,7 @@ function filteredHistory() {
   return state.history.filter((row)=>{
     const date=new Date(Number(row.sent_at||0));
     const day=Number.isNaN(date.getTime())?'':date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');
-    return (!query||String(row.phone).toLowerCase().includes(query)||String(row.message).toLowerCase().includes(query))&&(!from||day>=from)&&(!to||day<=to);
+    return (!query||String(row.phone).toLowerCase().includes(query)||getContactName(row.phone).toLowerCase().includes(query)||String(row.message).toLowerCase().includes(query))&&(!from||day>=from)&&(!to||day<=to);
   });
 }
 function renderHistory() {
@@ -436,7 +472,7 @@ function renderHistory() {
   if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='empty';td.textContent='لا توجد رسائل مرسلة';tr.append(td);body.append(tr);return;}
   rows.forEach((row)=>{
     const date=new Date(Number(row.sent_at)),tr=document.createElement('tr');
-    [date.toLocaleDateString('en-GB'),date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}),row.phone,row.message]
+    [date.toLocaleDateString('en-GB'),date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}),getContactName(row.phone)||row.phone,row.message]
       .forEach((value,index)=>{const td=document.createElement('td');td.textContent=value;td.className=['history-date','history-time','history-phone','history-message'][index];tr.append(td);});
     body.append(tr);
   });
@@ -451,6 +487,28 @@ $('#historyPdf').onclick=()=>sharePdf(filteredHistory().map((row)=>{
 
 $('#settingsOpen').onclick=()=>$('#settingsModal').classList.remove('hidden');
 $('#settingsClose').onclick=()=>$('#settingsModal').classList.add('hidden');
+$('#showContactNames').checked=state.showContactNames;
+updateContactSearchLabels();
+$('#showContactNames').onchange=async(event)=>{
+  if(!event.target.checked) {
+    state.showContactNames=false;
+    localStorage.setItem('wasel_show_contact_names','false');
+    updateContactSearchLabels();renderRows();renderHistory();
+    return;
+  }
+  try {
+    await loadContactNames();
+    state.showContactNames=true;
+    localStorage.setItem('wasel_show_contact_names','true');
+    updateContactSearchLabels();renderRows();renderHistory();
+  } catch(error) {
+    event.target.checked=false;
+    state.showContactNames=false;
+    localStorage.setItem('wasel_show_contact_names','false');
+    updateContactSearchLabels();
+    setNotice(error.message||'تعذر قراءة جهات الاتصال.','error');
+  }
+};
 $('#settingsModal').addEventListener('click',(event)=>{if(event.target.id==='settingsModal')event.preventDefault();});
 
 async function fetchJson(url) {
@@ -516,6 +574,16 @@ async function bootstrap() {
     await LiveUpdate.ready().catch((error)=>console.warn('LiveUpdate ready',error));
     await initDatabase();await refreshSims();await updateVersionLabel();
   }
+  if(state.showContactNames) {
+    try { await loadContactNames(); }
+    catch(error) {
+      state.showContactNames=false;
+      localStorage.setItem('wasel_show_contact_names','false');
+      $('#showContactNames').checked=false;
+      setNotice(error.message||'تعذر قراءة جهات الاتصال.','warning');
+    }
+  }
+  updateContactSearchLabels();
   updateHome();
 }
 bootstrap().catch((error)=>setNotice('تعذر تهيئة التطبيق: '+error.message,'error'));
