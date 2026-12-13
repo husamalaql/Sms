@@ -76,6 +76,7 @@ public class MainActivity extends BridgeActivity {
   registerPlugin(SmsBackgroundPlugin.class);
   registerPlugin(FilePickerPlugin.class);
   registerPlugin(PdfSharePlugin.class);
+  registerPlugin(ContactsPlugin.class);
   super.onCreate(savedInstanceState);
  }
 }
@@ -86,6 +87,7 @@ s=open(p).read()
 needle='<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
 perms='\n    <uses-permission android:name="android.permission.SEND_SMS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />'
 if 'android.permission.SEND_SMS' not in s: s=s.replace(needle,needle+perms)
+if 'android.permission.READ_CONTACTS' not in s: s=s.replace(needle,needle+'\n    <uses-permission android:name="android.permission.READ_CONTACTS" />')
 open(p,'w').write(s)
 PY
 
@@ -93,6 +95,8 @@ mkdir -p android/app/src/main/java/com/waselsms/app
 cp scripts/android-src/SmsBackgroundPlugin.java android/app/src/main/java/com/waselsms/app/SmsBackgroundPlugin.java
 cp scripts/android-src/FilePickerPlugin.java android/app/src/main/java/com/waselsms/app/FilePickerPlugin.java
 cp scripts/android-src/PdfSharePlugin.java android/app/src/main/java/com/waselsms/app/PdfSharePlugin.java
+# ينسخ إضافة قراءة جهات الاتصال إلى مشروع Android ويسجلها في MainActivity.
+cp scripts/android-src/ContactsPlugin.java android/app/src/main/java/com/waselsms/app/ContactsPlugin.java
 python3 - <<'PY'
 p='android/app/src/main/java/com/waselsms/app/MainActivity.java'
 s=open(p).read()
