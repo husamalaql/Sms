@@ -534,7 +534,7 @@ async function checkUpdates() {
     if(apkManifest.version&&semverCompare(apkManifest.version,appInfo.version)>0) {
       const asset=apkManifest.assets?.find((item)=>item.abi==='arm64-v8a')||apkManifest.assets?.[0];
       if(!asset?.downloadUrl)throw new Error('رابط تحديث APK غير متوفر.');
-      const choice=await showDialog({type:'warning',title:'يتوفر تحديث للتطبيق',message:['الإصدار الحالي: '+appInfo.version,'الإصدار الجديد: '+apkManifest.version,'يتطلب التحديث تثبيت APK جديد.'].join('\\n'),actions:[{label:'تنزيل APK',value:'download',type:'success'},{label:'إلغاء',value:'close'}]});
+      const choice=await showDialog({type:'warning',title:'يتوفر تحديث للتطبيق',message:['الإصدار الحالي: '+appInfo.version,'الإصدار الجديد: '+apkManifest.version,'يتطلب التحديث تثبيت APK جديد.'].join('\n'),actions:[{label:'تنزيل APK',value:'download',type:'success'},{label:'إلغاء',value:'close'}]});
       if(choice==='download')await Browser.open({url:asset.downloadUrl});
       return;
     }
@@ -545,7 +545,7 @@ async function checkUpdates() {
       return;
     }
     if(otaManifest.bundleId&&current.bundleId!==otaManifest.bundleId) {
-      const choice=await showDialog({type:'info',title:'يتوفر تحديث للواجهة',message:['الإصدار الجديد: '+otaManifest.version,'يمكن تثبيت التحديث دون تنزيل APK.'].join('\\n'),actions:[{label:'تطبيق التحديث',value:'apply',type:'success'},{label:'إلغاء',value:'close'}]});
+      const choice=await showDialog({type:'info',title:'يتوفر تحديث للواجهة',message:['الإصدار الجديد: '+otaManifest.version,'يمكن تثبيت التحديث دون تنزيل APK.'].join('\n'),actions:[{label:'تطبيق التحديث',value:'apply',type:'success'},{label:'إلغاء',value:'close'}]});
       if(choice==='apply') {
         await LiveUpdate.downloadBundle({url:otaManifest.url,bundleId:otaManifest.bundleId,artifactType:'zip'});
         await LiveUpdate.setNextBundle({bundleId:otaManifest.bundleId});
