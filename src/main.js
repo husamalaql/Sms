@@ -405,15 +405,29 @@ async function clearImportedData() {
   state.queueStarted=false;state.reportShown=false;state.cancelRequested=false;state.startedAt=0;
   state.pendingRows=[];state.pendingSource=null;updateHome();
 }
+function formatReportDate(value) {
+  const date = String(value || '').trim();
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return date.slice(8,10)+'/'+date.slice(5,7)+'/'+date.slice(0,4);
+  return date;
+}
+function reportDateKey(value) {
+  const date = formatReportDate(value);
+  const match = date.match(/^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/);
+  return match ? match[3]+'-'+match[2]+'-'+match[1] : date;
+}
 async function sharePdf(rows,title,range={}) {
   if(!rows.length){setNotice('لا توجد رسائل لمشاركتها.','warning');return;}
   if(!isAndroid){setNotice('مشاركة PDF متاحة من تطبيق Android.','warning');return;}
   try {
-    await PdfShare.sharePdf({
-      title, rows,
-      startDate:range.startDate||rows[0]?.date||'',
-      endDate:range.endDate||rows[rows.length-1]?.date||''
-    });
+    let reportTitle = title;
+    if (title === 'سجل الرسائل') {
+      const dates = rows.map(row=>formatReportDate(row.date)).filter(Boolean)
+        .sort((a,b)=>reportDateKey(a).localeCompare(reportDateKey(b)));
+      const startDate = formatReportDate(range.startDate) || dates[0] || '';
+      const endDate = formatReportDate(range.endDate) || dates[dates.length-1] || '';
+      reportTitle = 'سجل الرسائل من تاريخ '+startDate+' الى تاريخ '+endDate;
+    }
+    await PdfShare.sharePdf({title:reportTitle,rows});
   } catch(error) {setNotice(error.message||'تعذرت مشاركة ملف PDF.','error');}
 }
 async function finishCampaign(result) {
@@ -436,7 +450,7 @@ async function finishCampaign(result) {
       phone:row.phone,message:row.message,date:new Date(row.sentAt||Date.now()).toLocaleDateString('en-GB'),
       time:new Date(row.sentAt||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})
     }));
-    await sharePdf(sentRows,'تقرير الرسائل المرسلة');
+    await sharePdf(sentRows,'تقرير الرسائل التي تم ارسالها بتاريخ '+new Date().toLocaleDateString('en-GB'));
   }
   await clearImportedData();
 }
