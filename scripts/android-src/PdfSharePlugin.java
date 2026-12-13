@@ -63,7 +63,7 @@ public class PdfSharePlugin extends Plugin {
                 for (int column = 0; column < cells.length; column++) {
                     int width = COLUMN_WIDTHS[column] - 10;
                     layouts[column] = makeLayout(cells[column], bodyPaint, width,
-                        column == 2 ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_CENTER,
+                        column == 2 ? Layout.Alignment.ALIGN_NORMAL : Layout.Alignment.ALIGN_CENTER,
                         column == 2 ? TextDirectionHeuristics.RTL : TextDirectionHeuristics.FIRSTSTRONG_RTL);
                     rowHeight = Math.max(rowHeight, layouts[column].getHeight());
                 }
