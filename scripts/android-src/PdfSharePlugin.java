@@ -24,13 +24,13 @@ import java.util.List;
 public class PdfSharePlugin extends Plugin {
     private static final int PAGE_WIDTH = 595;
     private static final int PAGE_HEIGHT = 842;
-    private static final int MARGIN = 36;
+    private static final int MARGIN = 20;
     private static final int HEADER_TOP = 14;
     private static final int HEADER_BOTTOM = 48;
     private static final int TABLE_TOP = 58;
     private static final int HEADER_HEIGHT = 34;
     private static final int FOOTER_LINE = PAGE_HEIGHT - MARGIN - 10;
-    private static final int[] COLUMN_WIDTHS = {96, 58, 220, 104, 45};
+    private static final int[] COLUMN_WIDTHS = {102, 62, 234, 110, 47};
     private static final String[] COLUMN_TITLES = {"التاريخ", "الوقت", "الرسالة", "الرقم", "#"};
 
     // يحوّل سجل الرسائل إلى جدول عربي منسق مع تكرار رأس الجدول وترقيم كل صفحة.
@@ -43,8 +43,8 @@ public class PdfSharePlugin extends Plugin {
 
         PdfDocument document = new PdfDocument();
         TextPaint titlePaint = createPaint(14, 0xff172b4d, true);
-        TextPaint headerPaint = createPaint(14, 0xff243650, true);
-        TextPaint bodyPaint = createPaint(14, 0xff263650, true);
+        TextPaint headerPaint = createPaint(12, 0xff243650, true);
+        TextPaint bodyPaint = createPaint(12, 0xff263650, true);
         TextPaint footerPaint = createPaint(9, 0xff66758d, false);
 
         try {
