@@ -43,7 +43,6 @@ public class PdfSharePlugin extends Plugin {
 
         PdfDocument document = new PdfDocument();
         TextPaint titlePaint = createPaint(14, 0xff172b4d, true);
-        TextPaint datePaint = createPaint(10, 0xff52617a, false);
         TextPaint headerPaint = createPaint(10, 0xff243650, true);
         TextPaint bodyPaint = createPaint(9, 0xff263650, false);
         TextPaint footerPaint = createPaint(9, 0xff66758d, false);
@@ -209,8 +208,8 @@ public class PdfSharePlugin extends Plugin {
 
         int y = TABLE_TOP + HEADER_HEIGHT;
         canvas.drawLine(MARGIN + 1, y, PAGE_WIDTH - MARGIN - 1, y, grid);
-        for (ReportRow row : rows) {
-            y += row.height;
+        for (int i = 0; i < rows.size() - 1; i++) {
+            y += rows.get(i).height;
             canvas.drawLine(MARGIN + 1, y, PAGE_WIDTH - MARGIN - 1, y, grid);
         }
     }
