@@ -25,7 +25,9 @@ public class PdfSharePlugin extends Plugin {
     private static final int PAGE_WIDTH = 595;
     private static final int PAGE_HEIGHT = 842;
     private static final int MARGIN = 36;
-    private static final int TABLE_TOP = 116;
+    private static final int HEADER_TOP = 18;
+    private static final int HEADER_BOTTOM = 62;
+    private static final int TABLE_TOP = 76;
     private static final int HEADER_HEIGHT = 30;
     private static final int FOOTER_LINE = PAGE_HEIGHT - MARGIN - 20;
     private static final int[] COLUMN_WIDTHS = {96, 58, 220, 104, 45};
@@ -36,13 +38,11 @@ public class PdfSharePlugin extends Plugin {
     public void sharePdf(PluginCall call) {
         JSArray rows = call.getArray("rows");
         String title = call.getString("title");
-        String startDate = formatDate(call.getString("startDate"));
-        String endDate = formatDate(call.getString("endDate"));
         if (title == null || title.trim().isEmpty()) title = "سجل الرسائل";
         if (rows == null) rows = new JSArray();
 
         PdfDocument document = new PdfDocument();
-        TextPaint titlePaint = createPaint(18, 0xff172b4d, true);
+        TextPaint titlePaint = createPaint(14, 0xff172b4d, true);
         TextPaint datePaint = createPaint(10, 0xff52617a, false);
         TextPaint headerPaint = createPaint(10, 0xff243650, true);
         TextPaint bodyPaint = createPaint(9, 0xff263650, false);
@@ -80,15 +80,20 @@ public class PdfSharePlugin extends Plugin {
                 background.setColor(0xffffffff);
                 canvas.drawPaint(background);
 
-                drawLayout(canvas, makeLayout(title, titlePaint, PAGE_WIDTH - 2 * MARGIN,
-                    Layout.Alignment.ALIGN_NORMAL, TextDirectionHeuristics.RTL), MARGIN, 30);
-                String dateRange = "من " + startDate + "     إلى " + endDate;
-                drawLayout(canvas, makeLayout(dateRange, datePaint, PAGE_WIDTH - 2 * MARGIN,
-                    Layout.Alignment.ALIGN_OPPOSITE, TextDirectionHeuristics.RTL), MARGIN, 59);
+                Paint headerBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+                headerBorder.setColor(0xff8797ab);
+                headerBorder.setStyle(Paint.Style.STROKE);
+                headerBorder.setStrokeWidth(1.2f);
+                canvas.drawRoundRect(MARGIN, HEADER_TOP, PAGE_WIDTH - MARGIN, HEADER_BOTTOM,
+                    7, 7, headerBorder);
+                StaticLayout titleLayout = makeLayout(title, titlePaint, PAGE_WIDTH - 2 * MARGIN - 16,
+                    Layout.Alignment.ALIGN_NORMAL, TextDirectionHeuristics.RTL);
+                int titleY = HEADER_TOP + (HEADER_BOTTOM - HEADER_TOP - titleLayout.getHeight()) / 2;
+                drawLayout(canvas, titleLayout, MARGIN + 8, titleY);
+
                 Paint rule = new Paint(Paint.ANTI_ALIAS_FLAG);
-                rule.setColor(0xff9aa9bd);
+                rule.setColor(0xff8999ad);
                 rule.setStrokeWidth(1.1f);
-                canvas.drawLine(MARGIN, 91, PAGE_WIDTH - MARGIN, 91, rule);
 
                 int tableBottom = TABLE_TOP + HEADER_HEIGHT;
                 for (ReportRow row : pages.get(pageIndex)) tableBottom += row.height;
@@ -104,14 +109,15 @@ public class PdfSharePlugin extends Plugin {
                     y += row.height;
                 }
                 canvas.restore();
+                drawTableGrid(canvas, pages.get(pageIndex), tableBottom);
                 Paint tableBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
-                tableBorder.setColor(0xffcbd5e1);
+                tableBorder.setColor(0xff8797ab);
                 tableBorder.setStyle(Paint.Style.STROKE);
-                tableBorder.setStrokeWidth(0.8f);
+                tableBorder.setStrokeWidth(1.2f);
                 canvas.drawRoundRect(MARGIN, TABLE_TOP, PAGE_WIDTH - MARGIN, tableBottom,
                     9, 9, tableBorder);
-                rule.setColor(0xffd5dde8);
-                rule.setStrokeWidth(0.8f);
+                rule.setColor(0xff8999ad);
+                rule.setStrokeWidth(1.0f);
                 canvas.drawLine(MARGIN, FOOTER_LINE, PAGE_WIDTH - MARGIN, FOOTER_LINE, rule);
                 drawLayout(canvas, makeLayout((pageIndex + 1) + "/" + pages.size(), footerPaint,
                     PAGE_WIDTH - 2 * MARGIN, Layout.Alignment.ALIGN_CENTER, TextDirectionHeuristics.LTR),
@@ -162,17 +168,13 @@ public class PdfSharePlugin extends Plugin {
     }
 
     private void drawTableHeader(Canvas canvas, TextPaint paint) {
-        int x = MARGIN;
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-        fill.setColor(0xffedf2f8);
-        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-        border.setColor(0xffcbd5e1);
-        border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(0.8f);
+        fill.setColor(0xffe5ebf3);
+        canvas.drawRect(MARGIN, TABLE_TOP, PAGE_WIDTH - MARGIN, TABLE_TOP + HEADER_HEIGHT, fill);
+
+        int x = MARGIN;
         for (int i = 0; i < COLUMN_WIDTHS.length; i++) {
             int width = COLUMN_WIDTHS[i];
-            canvas.drawRect(x, TABLE_TOP, x + width, TABLE_TOP + HEADER_HEIGHT, fill);
-            canvas.drawRect(x, TABLE_TOP, x + width, TABLE_TOP + HEADER_HEIGHT, border);
             StaticLayout label = makeLayout(COLUMN_TITLES[i], paint, width - 6,
                 Layout.Alignment.ALIGN_CENTER, TextDirectionHeuristics.RTL);
             drawLayout(canvas, label, x + 3, TABLE_TOP + (HEADER_HEIGHT - label.getHeight()) / 2);
@@ -182,13 +184,8 @@ public class PdfSharePlugin extends Plugin {
 
     private void drawTableRow(Canvas canvas, ReportRow row, TextPaint paint, int y) {
         int x = MARGIN;
-        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
-        border.setColor(0xffdce3ed);
-        border.setStyle(Paint.Style.STROKE);
-        border.setStrokeWidth(0.65f);
         for (int i = 0; i < COLUMN_WIDTHS.length; i++) {
             int width = COLUMN_WIDTHS[i];
-            canvas.drawRect(x, y, x + width, y + row.height, border);
             StaticLayout layout = row.cells[i];
             int textY = y + (row.height - layout.getHeight()) / 2;
             canvas.save();
@@ -196,6 +193,25 @@ public class PdfSharePlugin extends Plugin {
             drawLayout(canvas, layout, x + 5, textY);
             canvas.restore();
             x += width;
+        }
+    }
+
+    // يرسم الفواصل الداخلية فقط ويترك حدود الجدول الخارجية للإطار المستدير.
+    private void drawTableGrid(Canvas canvas, List<ReportRow> rows, int tableBottom) {
+        Paint grid = new Paint(Paint.ANTI_ALIAS_FLAG);
+        grid.setColor(0xffaebaca);
+        grid.setStrokeWidth(0.9f);
+        int x = MARGIN;
+        for (int i = 0; i < COLUMN_WIDTHS.length - 1; i++) {
+            x += COLUMN_WIDTHS[i];
+            canvas.drawLine(x, TABLE_TOP + 1, x, tableBottom - 1, grid);
+        }
+
+        int y = TABLE_TOP + HEADER_HEIGHT;
+        canvas.drawLine(MARGIN + 1, y, PAGE_WIDTH - MARGIN - 1, y, grid);
+        for (ReportRow row : rows) {
+            y += row.height;
+            canvas.drawLine(MARGIN + 1, y, PAGE_WIDTH - MARGIN - 1, y, grid);
         }
     }
 
@@ -223,15 +239,6 @@ public class PdfSharePlugin extends Plugin {
         canvas.translate(x, y);
         layout.draw(canvas);
         canvas.restore();
-    }
-
-    private String formatDate(String value) {
-        if (value == null) return "";
-        String date = value.trim();
-        if (date.matches("\\d{4}-\\d{2}-\\d{2}")) {
-            return date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4);
-        }
-        return date;
     }
 
     private static class ReportRow {
