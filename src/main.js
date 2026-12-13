@@ -134,7 +134,7 @@ const norm = (value) => String(value ?? '').trim();
 const todayLocal = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 $('#historyFrom').value=todayLocal();
 $('#historyTo').value=todayLocal();
-const normalizePhone = (value) => String(value ?? '').replace(/\D/g,'').replace(/^00/,'');
+const normalizePhone = (value) => String(value ?? '').replace(/[٠-٩۰-۹]/g,(digit)=>String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)%10)).replace(/\D/g,'').replace(/^00/,'');
 function getContactName(phone) {
   return state.showContactNames ? (state.contactNames.get(normalizePhone(phone)) || '') : '';
 }
