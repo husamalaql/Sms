@@ -1,14 +1,14 @@
 {
   "appId": "com.waselsms.app",
   "version": "1.0.1",
-  "versionCode": 28,
-  "sourceCommit": "09850f6c32999a472c593087c58e6090c4552655",
+  "versionCode": 29,
+  "sourceCommit": "95cbc40016bdf53fd1a35a79c85200059a4fd025",
   "assets": [
     {
       "abi": "arm64-v8a",
       "fileName": "sms-1.0.1-arm64-v8a-release.apk",
-      "size": 6842401,
-      "sha256": "06fe1953f7d65f91cf2760814a9b1306025ddf309cb3a6fda985eb18368422f4",
+      "size": 6842422,
+      "sha256": "1361343f20eec2536998198f2029256ff359e6db71474d76c34979b33b967a6c",
       "downloadUrl": "https://github.com/husamalaql/Sms/releases/download/apk-latest/sms-1.0.1-arm64-v8a-release.apk"
     }
   ]
