@@ -5,6 +5,7 @@ on:
       - main
       - feature/sms-import-ui-release-arm64
       - feature/sms-report-icon-fixes
+      - feature/in-app-apk-updater-no-ota
     paths:
       - "package.json"
       - "capacitor.config.json"
