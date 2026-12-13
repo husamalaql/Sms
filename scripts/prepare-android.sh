@@ -189,19 +189,63 @@ cat > android/app/src/main/res/xml/wasel_file_paths.xml <<'XML'
 </paths>
 XML
 python3 - <<'PY'
-p='android/app/src/main/AndroidManifest.xml'
-s=open(p).read()
-provider='''        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="com.waselsms.app.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/wasel_file_paths" />
-        </provider>
-'''
-if 'androidx.core.content.FileProvider' not in s:
-    s=s.replace('</application>',provider+'</application>')
-open(p,'w').write(s)
+import xml.etree.ElementTree as ET
+
+# يضمن أن مزود الملفات المستخدم فعلياً في Android يسمح بمشاركة ملفات التحديث.
+manifest_path = 'android/app/src/main/AndroidManifest.xml'
+resource_path = 'android/app/src/main/res/xml/wasel_file_paths.xml'
+android_ns = 'http://schemas.android.com/apk/res/android'
+ET.register_namespace('android', android_ns)
+android_name = '{' + android_ns + '}name'
+android_authorities = '{' + android_ns + '}authorities'
+android_resource = '{' + android_ns + '}resource'
+
+tree = ET.parse(manifest_path)
+root = tree.getroot()
+application = root.find('application')
+if application is None:
+    raise SystemExit('AndroidManifest.xml does not contain an application element.')
+
+providers = [
+    item for item in application.findall('provider')
+    if item.get(android_name) == 'androidx.core.content.FileProvider'
+]
+provider = next(
+    (item for item in providers
+     if item.get(android_authorities) == 'com.waselsms.app.fileprovider'),
+    providers[0] if providers else None
+)
+
+if provider is None:
+    provider = ET.SubElement(application, 'provider', {
+        android_name: 'androidx.core.content.FileProvider',
+        android_authorities: 'com.waselsms.app.fileprovider',
+        '{' + android_ns + '}exported': 'false',
+        '{' + android_ns + '}grantUriPermissions': 'true',
+    })
+else:
+    provider.set(android_authorities, 'com.waselsms.app.fileprovider')
+
+paths_metadata_name = 'android.support.FILE_PROVIDER_PATHS'
+metadata = next(
+    (item for item in provider.findall('meta-data')
+     if item.get(android_name) == paths_metadata_name),
+    None
+)
+if metadata is None:
+    metadata = ET.SubElement(provider, 'meta-data', {android_name: paths_metadata_name})
+metadata.set(android_resource, '@xml/wasel_file_paths')
+tree.write(manifest_path, encoding='utf-8', xml_declaration=True)
+
+# يتحقق من وجود مسار مجلد APK داخل ملف موارد المشاركة.
+paths_tree = ET.parse(resource_path)
+paths_root = paths_tree.getroot()
+updates_path = next(
+    (item for item in paths_root.findall('files-path')
+     if item.get(android_name) == 'apk_updates'
+     and item.get('{'+android_ns+'}path') == 'updates/'),
+    None
+)
+if updates_path is None:
+    raise SystemExit('FileProvider resource is missing files/updates path.')
 PY
