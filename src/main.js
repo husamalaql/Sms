@@ -114,14 +114,19 @@ app.innerHTML = `
     </div></div></section>
   </main>
 </section>
-<div id="settingsModal" class="modal hidden">
-  <div class="dialog settings-dialog">
-    <div class="section-head"><h2>الإعدادات</h2><button id="settingsClose" class="icon-btn close-btn" type="button" aria-label="إغلاق">×</button></div>
-    <div class="field"><label for="sim">شريحة الاتصال</label><select id="sim"><option value="-1">الشريحة الافتراضية</option></select><small id="simNote"></small></div>
-    <label class="settings-option" for="showContactNames"><span>عرض أسماء جهات الاتصال</span><input id="showContactNames" type="checkbox" /></label>
-    <button id="checkUpdate" class="btn update-button" type="button">البحث عن تحديث</button>
-    <p id="versionText" class="version-text">الإصدار : 1.0.0</p>
-  </div>
+<div id="settingsModal" class="modal settings-modal hidden">
+  <section id="settingsSheet" class="dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div id="settingsDragHandle" class="settings-sheet-handle" aria-label="اسحب لتوسيع الإعدادات أو إغلاقها">
+      <span class="settings-sheet-grip"></span>
+      <div class="section-head"><h2 id="settingsTitle">الإعدادات</h2></div>
+    </div>
+    <div class="settings-sheet-content">
+      <div class="field"><label for="sim">شريحة الاتصال</label><select id="sim"><option value="-1">الشريحة الافتراضية</option></select><small id="simNote"></small></div>
+      <label class="settings-option" for="showContactNames"><span>عرض أسماء جهات الاتصال</span><input id="showContactNames" type="checkbox" /></label>
+      <button id="checkUpdate" class="btn update-button" type="button">البحث عن تحديث</button>
+      <p id="versionText" class="version-text">الإصدار : 1.0.0</p>
+    </div>
+  </section>
 </div>
 <div id="toast-root" class="toast-root" aria-live="polite"></div>
 <div id="dialog-root" hidden></div>
@@ -490,8 +495,76 @@ $('#historyPdf').onclick=()=>{
   return sharePdf(rows,'سجل الرسائل',{startDate:$('#historyFrom').value,endDate:$('#historyTo').value});
 };
 
-$('#settingsOpen').onclick=()=>$('#settingsModal').classList.remove('hidden');
-$('#settingsClose').onclick=()=>$('#settingsModal').classList.add('hidden');
+let settingsBackListener = null;
+let settingsExpanded = false;
+let settingsDragStartY = 0;
+let settingsDragDelta = 0;
+let settingsDragging = false;
+
+function closeSettings() {
+  const modal = $('#settingsModal');
+  const sheet = $('#settingsSheet');
+  modal.classList.add('hidden');
+  modal.classList.remove('is-open');
+  sheet.classList.remove('expanded', 'dragging');
+  sheet.style.transform = '';
+  settingsExpanded = false;
+  if (settingsBackListener) {
+    const listener = settingsBackListener;
+    settingsBackListener = null;
+    listener.then((handle) => handle.remove()).catch(() => {});
+  }
+}
+
+$('#settingsOpen').onclick=()=>{
+  const modal = $('#settingsModal');
+  const sheet = $('#settingsSheet');
+  modal.classList.remove('hidden');
+  modal.classList.add('is-open');
+  sheet.classList.remove('expanded');
+  sheet.style.transform = '';
+  settingsExpanded = false;
+  if (isAndroid) settingsBackListener = App.addListener('backButton', closeSettings);
+};
+
+const settingsDragHandle = $('#settingsDragHandle');
+const settingsSheet = $('#settingsSheet');
+settingsDragHandle.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  settingsDragging = true;
+  settingsDragStartY = event.clientY;
+  settingsDragDelta = 0;
+  settingsSheet.classList.add('dragging');
+  settingsDragHandle.setPointerCapture(event.pointerId);
+});
+settingsDragHandle.addEventListener('pointermove', (event) => {
+  if (!settingsDragging) return;
+  settingsDragDelta = event.clientY - settingsDragStartY;
+  settingsSheet.style.transform = 'translateY(' + Math.max(-120, settingsDragDelta) + 'px)';
+});
+function finishSettingsDrag() {
+  if (!settingsDragging) return;
+  settingsDragging = false;
+  settingsSheet.classList.remove('dragging');
+  settingsSheet.style.transform = '';
+  if (settingsExpanded && settingsDragDelta > 190) {
+    closeSettings();
+  } else if (settingsExpanded && settingsDragDelta > 55) {
+    settingsExpanded = false;
+    settingsSheet.classList.remove('expanded');
+  } else if (!settingsExpanded && settingsDragDelta > 75) {
+    closeSettings();
+  } else if (settingsDragDelta < -45) {
+    settingsExpanded = true;
+    settingsSheet.classList.add('expanded');
+  }
+  settingsDragDelta = 0;
+}
+settingsDragHandle.addEventListener('pointerup', finishSettingsDrag);
+settingsDragHandle.addEventListener('pointercancel', finishSettingsDrag);
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('#settingsModal').classList.contains('hidden')) closeSettings();
+});
 $('#showContactNames').checked=state.showContactNames;
 updateContactSearchLabels();
 $('#showContactNames').onchange=async(event)=>{
