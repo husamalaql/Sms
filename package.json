@@ -1,6 +1,6 @@
 {
   "name": "wasel-sms",
-  "version": "1.1.1",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,11 +13,9 @@
   "dependencies": {
     "@capacitor/android": "^6.2.1",
     "@capacitor/app": "^6.0.2",
-    "@capacitor/browser": "^6.0.2",
     "@capacitor/core": "^6.2.1",
     "@capacitor/filesystem": "^6.0.3",
     "@capacitor-community/sqlite": "^6.0.2",
-    "@capawesome/capacitor-live-update": "v6-lts",
     "jeep-sqlite": "^2.8.0",
     "sql.js": "^1.13.0",
     "xlsx": "^0.18.5"
