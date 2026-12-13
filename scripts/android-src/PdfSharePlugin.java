@@ -3,6 +3,7 @@ package com.waselsms.app;
 import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
@@ -67,7 +68,7 @@ public class PdfSharePlugin extends Plugin {
                         column == 2 ? TextDirectionHeuristics.RTL : TextDirectionHeuristics.FIRSTSTRONG_RTL);
                     rowHeight = Math.max(rowHeight, layouts[column].getHeight());
                 }
-                reportRows.add(new ReportRow(layouts, rowHeight + 12));
+                reportRows.add(new ReportRow(layouts, rowHeight + 8));
             }
 
             List<List<ReportRow>> pages = paginate(reportRows);
@@ -89,12 +90,26 @@ public class PdfSharePlugin extends Plugin {
                 rule.setStrokeWidth(1.1f);
                 canvas.drawLine(MARGIN, 91, PAGE_WIDTH - MARGIN, 91, rule);
 
+                int tableBottom = TABLE_TOP + HEADER_HEIGHT;
+                for (ReportRow row : pages.get(pageIndex)) tableBottom += row.height;
+                Path tableClip = new Path();
+                tableClip.addRoundRect(MARGIN, TABLE_TOP, PAGE_WIDTH - MARGIN, tableBottom,
+                    9, 9, Path.Direction.CW);
+                canvas.save();
+                canvas.clipPath(tableClip);
                 drawTableHeader(canvas, headerPaint);
                 int y = TABLE_TOP + HEADER_HEIGHT;
                 for (ReportRow row : pages.get(pageIndex)) {
                     drawTableRow(canvas, row, bodyPaint, y);
                     y += row.height;
                 }
+                canvas.restore();
+                Paint tableBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tableBorder.setColor(0xffcbd5e1);
+                tableBorder.setStyle(Paint.Style.STROKE);
+                tableBorder.setStrokeWidth(0.8f);
+                canvas.drawRoundRect(MARGIN, TABLE_TOP, PAGE_WIDTH - MARGIN, tableBottom,
+                    9, 9, tableBorder);
                 rule.setColor(0xffd5dde8);
                 rule.setStrokeWidth(0.8f);
                 canvas.drawLine(MARGIN, FOOTER_LINE, PAGE_WIDTH - MARGIN, FOOTER_LINE, rule);

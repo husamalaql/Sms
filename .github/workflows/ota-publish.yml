@@ -42,11 +42,12 @@ jobs:
           const base = JSON.parse(fs.readFileSync('package.json','utf8')).version.split('.').map(Number);
           const current = JSON.parse(fs.readFileSync('live-update-manifest.json','utf8'));
           const previous = String(current.version || '').split('.').map(Number);
-          let patch = base[2] + 1;
-          if (previous.length === 3 && previous[0] === base[0] && previous[1] === base[1] && previous[2] >= base[2]) {
-            patch = previous[2] + 1;
-          }
-          process.stdout.write(base[0]+'.'+base[1]+'.'+patch);
+          const sameApkVersion = previous.length === 4 &&
+            previous.slice(0, 3).every((part, index) => part === base[index]);
+          const otaRevision = sameApkVersion && Number.isSafeInteger(previous[3]) && previous[3] > 0
+            ? previous[3] + 1
+            : 1;
+          process.stdout.write([...base, otaRevision].join('.'));
           NODE
           )
           BUNDLE_ID="wasel-web-$VERSION-${GITHUB_SHA::7}"

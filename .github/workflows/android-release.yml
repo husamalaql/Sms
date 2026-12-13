@@ -149,7 +149,7 @@ jobs:
           if ! gh release view apk-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create apk-latest --title "واصل" --notes "إصدار APK لمعمارية arm64-v8a." --prerelease --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           fi
-          gh release edit apk-latest --title "واصل" --repo "$GITHUB_REPOSITORY"
+          gh release edit apk-latest --title "واصل" --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
           while IFS= read -r old_asset; do
             [[ -z "$old_asset" ]] || gh release delete-asset apk-latest "$old_asset" --yes --repo "$GITHUB_REPOSITORY"
           done < <(gh release view apk-latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')

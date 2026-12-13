@@ -125,22 +125,35 @@ fi
 declare -A ICON_SIZES=([mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192)
 for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   size="${ICON_SIZES[$density]}"
+  inner_size=$((size * 78 / 100))
   directory="android/app/src/main/res/mipmap-${density}"
   mkdir -p "$directory"
   if [[ "$IMAGE_TOOL" == "magick" ]]; then
-    magick "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher.png"
-    magick "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher_round.png"
+    magick "$ICON_SOURCE" -resize "${inner_size}x${inner_size}" -background none -gravity center -extent "${size}x${size}" "$directory/ic_launcher.png"
+    magick "$ICON_SOURCE" -resize "${inner_size}x${inner_size}" -background none -gravity center -extent "${size}x${size}" "$directory/ic_launcher_round.png"
   else
-    convert "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher.png"
-    convert "$ICON_SOURCE" -resize "${size}x${size}" "$directory/ic_launcher_round.png"
+    convert "$ICON_SOURCE" -resize "${inner_size}x${inner_size}" -background none -gravity center -extent "${size}x${size}" "$directory/ic_launcher.png"
+    convert "$ICON_SOURCE" -resize "${inner_size}x${inner_size}" -background none -gravity center -extent "${size}x${size}" "$directory/ic_launcher_round.png"
   fi
 done
-mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values
+mkdir -p android/app/src/main/res/drawable-nodpi android/app/src/main/res/mipmap-anydpi-v26 android/app/src/main/res/values android/app/src/main/res/values-v31
 if [[ "$IMAGE_TOOL" == "magick" ]]; then
-  magick "$ICON_SOURCE" -resize 432x432 android/app/src/main/res/drawable-nodpi/wasel_launcher_foreground.png
+  magick "$ICON_SOURCE" -resize 276x276 -background none -gravity center -extent 432x432 android/app/src/main/res/drawable-nodpi/wasel_launcher_foreground.png
+  magick "$ICON_SOURCE" -resize 192x192 -background none -gravity center -extent 288x288 android/app/src/main/res/drawable-nodpi/wasel_splash_icon.png
 else
-  convert "$ICON_SOURCE" -resize 432x432 android/app/src/main/res/drawable-nodpi/wasel_launcher_foreground.png
+  convert "$ICON_SOURCE" -resize 276x276 -background none -gravity center -extent 432x432 android/app/src/main/res/drawable-nodpi/wasel_launcher_foreground.png
+  convert "$ICON_SOURCE" -resize 192x192 -background none -gravity center -extent 288x288 android/app/src/main/res/drawable-nodpi/wasel_splash_icon.png
 fi
+cat > android/app/src/main/res/values-v31/styles.xml <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/wasel_launcher_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/wasel_splash_icon</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>
+XML
 cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'XML'
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
