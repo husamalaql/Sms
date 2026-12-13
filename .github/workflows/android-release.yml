@@ -9,6 +9,7 @@ on:
       - "package.json"
       - "capacitor.config.json"
       - "scripts/**"
+      - ".github/workflows/android-release.yml"
   workflow_dispatch:
 permissions:
   contents: write
