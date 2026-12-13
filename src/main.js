@@ -438,7 +438,7 @@ async function finishCampaign(result) {
       time:new Date(row.sentAt||Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})
     }));
     const reportDate=new Date(state.startedAt||Date.now()).toLocaleDateString('en-GB');
-    await sharePdf(sentRows,'تقرير الرسائل التي تم ارسالها بتاريخ '+reportDate);
+    await sharePdf(sentRows,'تقرير الرسائل المرسلة بتاريخ '+reportDate);
   }
   await clearImportedData();
 }
