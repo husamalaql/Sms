@@ -1,7 +1,7 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.0.1",
-  "bundleId": "wasel-web-1.0.2-ef355db",
-  "url": "https://github.com/husamalaql/Sms/releases/download/ota-latest/wasel-web-1.0.2.zip",
-  "checksum": "acb224d54eb6990bb136037190e4cd7edff77dabc73b0d0a4583b007e4a656fd"
+  "bundleId": "wasel-web-1.0.3-0579360",
+  "url": "https://github.com/husamalaql/Sms/releases/download/ota-latest/wasel-web-1.0.3.zip",
+  "checksum": "b53569ae0eb64741644ec4d440a5a9004497cff611a39fbd159f922fe7afd68b"
 }
