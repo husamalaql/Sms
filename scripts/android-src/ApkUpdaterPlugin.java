@@ -187,8 +187,7 @@ public class ApkUpdaterPlugin extends Plugin {
             Uri uri = FileProvider.getUriForFile(getContext(),
                     getContext().getPackageName() + ".fileprovider", apk);
             Intent installer = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-            installer.setData(uri);
-            installer.setType("application/vnd.android.package-archive");
+            installer.setDataAndType(uri, "application/vnd.android.package-archive");
             installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(installer);
             JSObject result = new JSObject();
