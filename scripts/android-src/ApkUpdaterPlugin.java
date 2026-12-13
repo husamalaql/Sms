@@ -47,7 +47,6 @@ public class ApkUpdaterPlugin extends Plugin {
             }
             downloading = true;
         }
-        call.setKeepAlive(true);
         executor.execute(() -> {
             HttpURLConnection connection = null;
             File temporary = null;
@@ -56,6 +55,15 @@ public class ApkUpdaterPlugin extends Plugin {
                 if (!directory.exists() && !directory.mkdirs()) {
                     throw new IllegalStateException("تعذر إنشاء مجلد التحديث.");
                 }
+                SharedPreferences previous = getContext().getSharedPreferences(PREFS, 0);
+                String previousName = previous.getString("fileName", "");
+                if (!previousName.isEmpty()) {
+                    File previousApk = new File(directory, previousName);
+                    if (previousApk.exists() && !previousApk.delete()) {
+                        throw new IllegalStateException("تعذر حذف ملف التحديث السابق.");
+                    }
+                }
+                previous.edit().clear().apply();
                 File apk = new File(directory, fileName);
                 temporary = new File(directory, fileName + ".part");
                 connection = (HttpURLConnection) new URL(url).openConnection();
@@ -68,7 +76,7 @@ public class ApkUpdaterPlugin extends Plugin {
                         !"https".equalsIgnoreCase(connection.getURL().getProtocol())) {
                     throw new IllegalStateException("تعذر تنزيل ملف APK من المصدر.");
                 }
-                long totalBytes = connection.getContentLengthLong();
+                long totalBytes = connection.getContentLength();
                 if (totalBytes > 150L * 1024L * 1024L) {
                     throw new IllegalStateException("حجم ملف التحديث يتجاوز الحد المسموح.");
                 }
