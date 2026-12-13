@@ -5,6 +5,7 @@ on:
       - main
       - feature/sms-import-ui-release-arm64
       - feature/sms-report-icon-fixes
+      - feature/in-app-apk-updater-no-ota
     paths:
       - "package.json"
       - "capacitor.config.json"
@@ -162,3 +163,6 @@ jobs:
           git add apk-update-manifest.json
           git commit -m "Publish Wasel SMS APK update manifest"
           git push origin HEAD:main
+          if gh release view ota-latest --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete ota-latest --cleanup-tag --yes --repo "$GITHUB_REPOSITORY"
+          fi

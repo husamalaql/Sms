@@ -1,12 +1,10 @@
 import './style.css';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
-import { Browser } from '@capacitor/browser';
 import { SQLiteConnection, CapacitorSQLite } from '@capacitor-community/sqlite';
 import * as XLSX from 'xlsx';
 import initSqlJs from 'sql.js';
 import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { LiveUpdate } from '@capawesome/capacitor-live-update';
 import { showToast } from './components/toast.js';
 import { showDialog } from './components/dialog.js';
 
@@ -15,11 +13,13 @@ const BackgroundSms = registerPlugin('SmsBackground');
 const FilePicker = registerPlugin('FilePicker');
 const PdfShare = registerPlugin('PdfShare');
 const Contacts = registerPlugin('Contacts');
+const ApkUpdater = registerPlugin('ApkUpdater');
 const $ = (selector) => document.querySelector(selector);
 const isAndroid = Capacitor.getPlatform() === 'android';
 const state = {
   rows: [], history: [], db: null, simId: -1, running: false, paused: false,
   queueStarted: false, reportShown: false, sent: 0, failed: 0, startedAt: 0,
+  downloadedApk: null, downloadingApk: false, installingApk: false,
   pendingSource: null, pendingRows: [], sourceKind: '', sourceNames: [],
   currentSource: '', cancelRequested: false,
   contacts: [], contactNames: new Map(), showContactNames: localStorage.getItem('wasel_show_contact_names') === 'true'
@@ -124,7 +124,11 @@ app.innerHTML = `
       <div class="field"><label for="sim">شريحة الاتصال</label><select id="sim"><option value="-1">الشريحة الافتراضية</option></select><small id="simNote"></small></div>
       <label class="settings-option" for="showContactNames"><span>عرض أسماء جهات الاتصال</span><input id="showContactNames" type="checkbox" /></label>
       <button id="checkUpdate" class="btn update-button" type="button">البحث عن تحديث</button>
-      <p id="versionText" class="version-text">الإصدار : 1.0.0</p>
+      <div id="apkDownloadProgress" class="apk-download-progress hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="apk-download-track"><span id="apkDownloadBar"></span></div>
+        <span id="apkDownloadPercent">0%</span>
+      </div>
+      <p id="versionText" class="version-text">الإصدار : 1.0.1</p>
     </div>
   </section>
 </div>
@@ -598,63 +602,86 @@ async function fetchJson(url) {
   if(!response.ok)throw new Error('تعذر الاتصال بخدمة التحديث.');
   return response.json();
 }
+
+let apkProgressListener = null;
+function renderUpdateControl() {
+  const button=$('#checkUpdate'),progress=$('#apkDownloadProgress');
+  if(state.downloadingApk) { button.disabled=true;button.textContent='جارٍ تنزيل التحديث...';progress.classList.remove('hidden');return; }
+  progress.classList.add('hidden');
+  if(state.installingApk) { button.disabled=true;button.textContent='جارٍ فتح التثبيت...';return; }
+  button.disabled=false;button.textContent=state.downloadedApk?.available?'تطبيق التحديث':'البحث عن تحديث';
+}
+
+async function refreshDownloadedApk() {
+  try {
+    const cleanup=await ApkUpdater.cleanupInstalledApk();
+    state.downloadedApk=await ApkUpdater.getDownloadedApk();
+    if(cleanup?.deleted) { state.installingApk=false;setNotice('تم تثبيت التحديث بنجاح.','success'); }
+    else state.installingApk=false;
+  } catch(error) { console.warn('تعذر التحقق من ملف التحديث المحمّل',error);state.downloadedApk=null;state.installingApk=false; }
+  renderUpdateControl();
+}
+
+async function installDownloadedApk() {
+  if(!state.downloadedApk?.available)return;
+  try {
+    const result=await ApkUpdater.installApk();
+    if(result?.permissionRequired) { setNotice('اسمح للتطبيق بتثبيت التطبيقات من إعدادات Android، ثم اضغط «تطبيق التحديث» مرة أخرى.','warning');return; }
+    state.installingApk=true;renderUpdateControl();setNotice('أكمل تثبيت التحديث من نافذة Android.','info');
+  } catch(error) { state.installingApk=false;renderUpdateControl();setNotice(error.message||'تعذر فتح مثبت التحديث.','error'); }
+}
+
+async function downloadApkUpdate(asset,version,versionCode) {
+  state.downloadingApk=true;$('#apkDownloadBar').style.width='0%';$('#apkDownloadPercent').textContent='0%';$('#apkDownloadProgress').setAttribute('aria-valuenow','0');renderUpdateControl();
+  try {
+    if(!apkProgressListener) apkProgressListener=await ApkUpdater.addListener('downloadProgress',(progress)=>{
+      const percent=Math.max(0,Math.min(100,Number(progress.percent)||0));
+      $('#apkDownloadBar').style.width=percent+'%';$('#apkDownloadPercent').textContent=percent+'%';$('#apkDownloadProgress').setAttribute('aria-valuenow',String(percent));
+    });
+    await ApkUpdater.downloadApk({url:asset.downloadUrl,sha256:asset.sha256,fileName:asset.fileName,version,versionCode});
+    state.downloadedApk=await ApkUpdater.getDownloadedApk();
+    if(!state.downloadedApk?.available)throw new Error('اكتمل التنزيل لكن لم يتم العثور على ملف APK.');
+    setNotice('اكتمل تنزيل التحديث. اضغط «تطبيق التحديث» لبدء التثبيت.','success');
+  } catch(error) { state.downloadedApk=null;setNotice(error.message||'تعذر تنزيل ملف التحديث.','error'); }
+  finally { state.downloadingApk=false;renderUpdateControl(); }
+}
+
 async function checkUpdates() {
   if(!isAndroid){setNotice('تحديثات التطبيق متاحة من Android فقط.','warning');return;}
   const button=$('#checkUpdate');button.disabled=true;button.textContent='جارٍ البحث عن تحديث...';
   try {
-    const [appInfo,apkManifest,otaManifest]=await Promise.all([
-      App.getInfo(),
-      fetchJson('https://raw.githubusercontent.com/husamalaql/Sms/main/apk-update-manifest.json'),
-      fetchJson('https://raw.githubusercontent.com/husamalaql/Sms/main/live-update-manifest.json')
-    ]);
-    if(apkManifest.version&&semverCompare(apkManifest.version,appInfo.version)>0) {
-      const asset=apkManifest.assets?.find((item)=>item.abi==='arm64-v8a')||apkManifest.assets?.[0];
-      if(!asset?.downloadUrl)throw new Error('رابط تحديث APK غير متوفر.');
-      const choice=await showDialog({type:'warning',title:'يتوفر تحديث للتطبيق',message:['الإصدار الحالي: '+appInfo.version,'الإصدار الجديد: '+apkManifest.version,'يتطلب التحديث تثبيت APK جديد.'].join('\n'),actions:[{label:'تنزيل APK',value:'download',type:'success'},{label:'إلغاء',value:'close'}]});
-      if(choice==='download')await Browser.open({url:asset.downloadUrl});
-      return;
-    }
-    const current=await LiveUpdate.getCurrentBundle();
-    const otaCompatible=!otaManifest.minAppVersion||semverCompare(appInfo.version,otaManifest.minAppVersion)>=0;
-    if(otaManifest.bundleId&&!otaCompatible) {
-      setNotice('يتطلب هذا التحديث تثبيت APK أحدث أولاً.','warning');
-      return;
-    }
-    if(otaManifest.bundleId&&current.bundleId!==otaManifest.bundleId) {
-      const choice=await showDialog({type:'info',title:'يتوفر تحديث للواجهة',message:['الإصدار الجديد: '+otaManifest.version,'يمكن تثبيت التحديث دون تنزيل APK.'].join('\n'),actions:[{label:'تطبيق التحديث',value:'apply',type:'success'},{label:'إلغاء',value:'close'}]});
-      if(choice==='apply') {
-        await LiveUpdate.downloadBundle({url:otaManifest.url,bundleId:otaManifest.bundleId,artifactType:'zip'});
-        await LiveUpdate.setNextBundle({bundleId:otaManifest.bundleId});
-        await LiveUpdate.reload();
-      }
+    const [appInfo,apkManifest]=await Promise.all([App.getInfo(),fetchJson('https://raw.githubusercontent.com/husamalaql/Sms/main/apk-update-manifest.json')]);
+    const asset=apkManifest.assets?.find((item)=>item.abi==='arm64-v8a');
+    if(!asset?.downloadUrl||!asset?.sha256||!asset?.fileName)throw new Error('بيانات ملف APK غير مكتملة.');
+    const installedBuild=Number.parseInt(appInfo.build,10),targetBuild=Number(apkManifest.versionCode);
+    if(!Number.isSafeInteger(targetBuild)||targetBuild<1)throw new Error('رقم بناء التحديث غير صالح.');
+    const updateAvailable=Number.isFinite(installedBuild)?targetBuild>installedBuild:semverCompare(apkManifest.version,appInfo.version)>0;
+    if(updateAvailable) {
+      const choice=await showDialog({type:'warning',title:'يتوفر تحديث للتطبيق',message:['الإصدار الحالي: '+appInfo.version,'الإصدار الجديد: '+apkManifest.version,'سيتم تنزيل ملف APK داخل التطبيق.'].join('\n'),actions:[{label:'تنزيل التحديث',value:'download',type:'success'},{label:'إلغاء',value:'close'}]});
+      if(choice==='download')await downloadApkUpdate(asset,apkManifest.version,targetBuild);
       return;
     }
     setNotice('هذا آخر تحديث.','success');
-  } catch(error){setNotice(error.message||'تعذر التحقق من التحديث.','error');}
-  finally {
-    button.disabled=false;
-    button.textContent='البحث عن تحديث';
-  }
+  } catch(error) { setNotice(error.message||'تعذر التحقق من التحديث.','error'); }
+  finally { if(!state.downloadingApk&&!state.installingApk)renderUpdateControl(); }
 }
+
 $('#checkUpdate').onclick=async()=>{
+  if(state.downloadedApk?.available) { await installDownloadedApk();return; }
   const choice=await confirmAction('البحث عن تحديث','سيتم الاتصال بمستودع التطبيق للتحقق من وجود إصدار أحدث.','متابعة');
   if(choice==='confirm')await checkUpdates();
 };
+
 async function updateVersionLabel() {
-  try {
-    const appInfo=await App.getInfo();let version=appInfo.version||'1.0.0';
-    try {
-      const manifest=await fetchJson('https://raw.githubusercontent.com/husamalaql/Sms/main/live-update-manifest.json');
-      const current=await LiveUpdate.getCurrentBundle();
-      if(current.bundleId===manifest.bundleId)version=manifest.version;
-    } catch {}
-    $('#versionText').textContent='الإصدار : '+version;
-  } catch {$('#versionText').textContent='الإصدار : 1.0.0';}
+  try { const appInfo=await App.getInfo();$('#versionText').textContent='الإصدار : '+(appInfo.version||'1.0.1'); }
+  catch { $('#versionText').textContent='الإصدار : 1.0.1'; }
 }
 async function bootstrap() {
   if(isAndroid) {
-    await LiveUpdate.ready().catch((error)=>console.warn('LiveUpdate ready',error));
-    await initDatabase();await refreshSims();await updateVersionLabel();
+    await initDatabase();await refreshSims();await refreshDownloadedApk();await updateVersionLabel();
+    App.addListener('appStateChange',async({isActive})=>{
+      if(isActive) { await refreshDownloadedApk();await updateVersionLabel(); }
+    });
   }
   if(state.showContactNames) {
     try { await loadContactNames(); }

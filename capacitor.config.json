@@ -7,10 +7,6 @@
     "SQLite": {
       "iosDatabaseLocation": "Library/CapacitorDatabase",
       "androidDatabaseLocation": "databases"
-    },
-    "LiveUpdate": {
-      "autoUpdateStrategy": "none",
-      "readyTimeout": 10000
     }
   }
 }

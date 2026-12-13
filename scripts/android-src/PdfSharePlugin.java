@@ -31,7 +31,7 @@ public class PdfSharePlugin extends Plugin {
     private static final int HEADER_HEIGHT = 34;
     private static final int FOOTER_LINE = PAGE_HEIGHT - MARGIN - 10;
     private static final int[] COLUMN_WIDTHS = {96, 58, 220, 104, 45};
-    private static final String[] COLUMN_TITLES = {"التاريخ", "الوقت", "الرسالة", "الرقم", "تسلسل"};
+    private static final String[] COLUMN_TITLES = {"التاريخ", "الوقت", "الرسالة", "الرقم", "#"};
 
     // يحوّل سجل الرسائل إلى جدول عربي منسق مع تكرار رأس الجدول وترقيم كل صفحة.
     @PluginMethod
