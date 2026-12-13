@@ -55,8 +55,6 @@ public class PdfSharePlugin extends Plugin {
                 String message = row.optString("message", "");
                 String date = row.optString("date", "");
                 String time = row.optString("time", "");
-                if (startDate.isEmpty() && i == 0) startDate = date;
-                if (endDate.isEmpty()) endDate = date;
                 String[] cells = {date, time, message, phone, String.valueOf(i + 1)};
                 StaticLayout[] layouts = new StaticLayout[cells.length];
                 int rowHeight = 0;
