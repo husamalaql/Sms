@@ -49,7 +49,10 @@ tbody tr:nth-child(even){background:#fbfcfe}.empty{text-align:center;color:#95a0
 .toast{--toast-color:#2563eb;box-sizing:border-box;display:flex;align-items:flex-start;width:100%;max-width:none;padding:14px 16px;max-height:min(40vh,320px);overflow:auto;color:#fff;background:var(--toast-color);border-radius:12px;box-shadow:0 10px 30px rgb(0 0 0 / 16%);pointer-events:auto;touch-action:pan-y;animation:toast-enter 180ms ease-out}
 .toast[data-type="success"]{--toast-color:#15803d}.toast[data-type="error"]{--toast-color:#b91c1c}.toast[data-type="info"]{--toast-color:#1d4ed8}.toast[data-type="warning"]{--toast-color:#b45309}
 .toast-message{min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.toast.toast-shake{animation:toast-enter 180ms ease-out,login-error-shake 420ms ease-in-out 180ms}
+.login-error-shake{animation:login-error-shake 420ms ease-in-out}
 @keyframes toast-enter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes login-error-shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 #dialog-root{position:relative;z-index:2100}
 .stock-message-dialog {
  position: fixed; inset: 0; width: min(calc(100% - 36px),390px); max-width: 390px;
