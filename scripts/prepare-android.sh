@@ -95,6 +95,7 @@ mkdir -p android/app/src/main/java/com/waselsms/app
 cp scripts/android-src/SmsBackgroundPlugin.java android/app/src/main/java/com/waselsms/app/SmsBackgroundPlugin.java
 cp scripts/android-src/FilePickerPlugin.java android/app/src/main/java/com/waselsms/app/FilePickerPlugin.java
 cp scripts/android-src/PdfSharePlugin.java android/app/src/main/java/com/waselsms/app/PdfSharePlugin.java
+# ينسخ إضافة قراءة جهات الاتصال إلى مشروع Android ويسجلها في MainActivity.
 cp scripts/android-src/ContactsPlugin.java android/app/src/main/java/com/waselsms/app/ContactsPlugin.java
 python3 - <<'PY'
 p='android/app/src/main/java/com/waselsms/app/MainActivity.java'
