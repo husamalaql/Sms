@@ -8,6 +8,8 @@ on:
       - "package.json"
       - "capacitor.config.json"
       - "scripts/**"
+      - "src/**"
+      - "index.html"
   workflow_dispatch:
 permissions:
   contents: write
