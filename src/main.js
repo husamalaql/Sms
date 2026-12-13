@@ -403,11 +403,16 @@ async function clearImportedData() {
   state.queueStarted=false;state.reportShown=false;state.cancelRequested=false;state.startedAt=0;
   state.pendingRows=[];state.pendingSource=null;updateHome();
 }
-async function sharePdf(rows,title) {
+async function sharePdf(rows,title,range={}) {
   if(!rows.length){setNotice('لا توجد رسائل لمشاركتها.','warning');return;}
   if(!isAndroid){setNotice('مشاركة PDF متاحة من تطبيق Android.','warning');return;}
-  try{await PdfShare.sharePdf({title,rows});}
-  catch(error){setNotice(error.message||'تعذرت مشاركة ملف PDF.','error');}
+  try {
+    await PdfShare.sharePdf({
+      title, rows,
+      startDate:range.startDate||rows[0]?.date||'',
+      endDate:range.endDate||rows[rows.length-1]?.date||''
+    });
+  } catch(error) {setNotice(error.message||'تعذرت مشاركة ملف PDF.','error');}
 }
 async function finishCampaign(result) {
   if(state.reportShown)return;
@@ -421,7 +426,7 @@ async function finishCampaign(result) {
   }
   const choice=await showDialog({
     type:'success',title:'تقرير الإرسال',
-    message:'إجمالي الرسائل: '+state.rows.length+'\\nتم الإرسال: '+state.sent+'\\nفشل الإرسال: '+state.failed,
+    message:['إجمالي الرسائل: '+state.rows.length,'تم الإرسال: '+state.sent,'فشل الإرسال: '+state.failed].join('\\n'),
     actions:[{label:'مشاركة PDF',value:'share',type:'success'},{label:'إلغاء',value:'close',type:'info'}]
   });
   if(choice==='share') {
@@ -480,10 +485,13 @@ function renderHistory() {
 $('#historyOpen').onclick=async()=>{$('#homePage').classList.add('hidden');$('#homeBar').classList.add('hidden');$('#historyPage').classList.remove('hidden');await loadHistory();};
 $('#historyBack').onclick=()=>{$('#historyPage').classList.add('hidden');$('#homePage').classList.remove('hidden');$('#homeBar').classList.remove('hidden');};
 ['historySearch','historyFrom','historyTo'].forEach((id)=>$('#'+id).addEventListener('input',renderHistory));
-$('#historyPdf').onclick=()=>sharePdf(filteredHistory().map((row)=>{
-  const date=new Date(Number(row.sent_at));
-  return {phone:row.phone,message:row.message,date:date.toLocaleDateString('en-GB'),time:date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})};
-}),'سجل الرسائل');
+$('#historyPdf').onclick=()=>{
+  const rows=filteredHistory().map((row)=>{
+    const date=new Date(Number(row.sent_at));
+    return {phone:row.phone,message:row.message,date:date.toLocaleDateString('en-GB'),time:date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})};
+  });
+  return sharePdf(rows,'سجل الرسائل',{startDate:$('#historyFrom').value,endDate:$('#historyTo').value});
+};
 
 $('#settingsOpen').onclick=()=>$('#settingsModal').classList.remove('hidden');
 $('#settingsClose').onclick=()=>$('#settingsModal').classList.add('hidden');
