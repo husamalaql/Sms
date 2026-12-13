@@ -76,6 +76,7 @@ public class MainActivity extends BridgeActivity {
   registerPlugin(SmsBackgroundPlugin.class);
   registerPlugin(FilePickerPlugin.class);
   registerPlugin(PdfSharePlugin.class);
+  registerPlugin(ContactsPlugin.class);
   super.onCreate(savedInstanceState);
  }
 }
@@ -86,6 +87,7 @@ s=open(p).read()
 needle='<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
 perms='\n    <uses-permission android:name="android.permission.SEND_SMS" />\n    <uses-permission android:name="android.permission.READ_PHONE_STATE" />'
 if 'android.permission.SEND_SMS' not in s: s=s.replace(needle,needle+perms)
+if 'android.permission.READ_CONTACTS' not in s: s=s.replace('</manifest>','    <uses-permission android:name="android.permission.READ_CONTACTS" />\\n</manifest>')
 open(p,'w').write(s)
 PY
 
