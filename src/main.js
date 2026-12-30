@@ -496,7 +496,7 @@ $('#historyBack').onclick=()=>{$('#historyPage').classList.add('hidden');$('#hom
 $('#historyPdf').onclick=()=>{
   const rows=filteredHistory().map((row)=>{
     const date=new Date(Number(row.sent_at));
-    return {phone:row.phone,message:row.message,date:date.toLocaleDateString('en-GB'),time:date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})};
+    return {phone:getContactName(row.phone)||row.phone,message:row.message,date:date.toLocaleDateString('en-GB'),time:date.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false})};
   });
   const fromDate=formatPdfDate($('#historyFrom').value),toDate=formatPdfDate($('#historyTo').value);
   return sharePdf(rows,'سجل الرسائل من تاريخ '+fromDate+' الى تاريخ '+toDate);
